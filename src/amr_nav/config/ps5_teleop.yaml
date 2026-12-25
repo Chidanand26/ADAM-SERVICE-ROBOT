@@ -1,0 +1,39 @@
+# PS5 DualSense (Bluetooth) configuration for ROS 2 Lyrical joy + teleop_twist_joy.
+#
+# Standard REP-103 signs (with base_node forward/backward inversion fixed):
+#   Left Stick Up    (axes[1] = +1.0) -> +linear.x  (Forward)
+#   Left Stick Down  (axes[1] = -1.0) -> -linear.x  (Backward)
+#   Left Stick Left  (axes[0] = +1.0) -> +angular.z (Turn Left / CCW)
+#   Left Stick Right (axes[0] = -1.0) -> -angular.z (Turn Right / CW)
+#
+# Safety deadman switch (verify with `ros2 topic echo /joy` after pairing):
+#   L1 (buttons[4]) -> Hold to enable normal driving
+#   R1 (buttons[5]) -> Hold with L1 for turbo speed
+
+joy_node:
+  ros__parameters:
+    device_id: 0
+    deadzone: 0.1
+    autorepeat_rate: 20.0
+    coalesce_interval_ms: 1
+
+teleop_twist_joy_node:
+  ros__parameters:
+    axis_linear:
+      x: 1
+    scale_linear:
+      x: 0.25
+    scale_linear_turbo:
+      x: 0.45
+
+    axis_angular:
+      yaw: 0
+    scale_angular:
+      yaw: 0.60
+    scale_angular_turbo:
+      yaw: 1.0
+
+    enable_button: 4
+    enable_turbo_button: 5
+    require_enable_button: true
+    publish_stamped_twist: false

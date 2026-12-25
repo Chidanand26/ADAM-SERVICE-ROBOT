@@ -217,6 +217,31 @@ Nodes represent rooms/dock/corridors; edges define safe travel lanes and per-cor
 
 ---
 
+## 5B. Optional: Mapping & Testing a Brand-New Room
+
+If you are testing in a new area instead of the default `cabin1` map:
+
+1. **Start SLAM mapping** on the Pi Terminal (via Remmina):
+   ```bash
+   ros2 launch amr_nav mapping.launch.py
+   ```
+   *(If Remmina feels slow, run `ros2 launch amr_nav mapping.launch.py use_rviz:=false` instead.)*
+2. **Drive slowly around the whole room** using the PS5 controller (**hold `L1` + Left Stick**). Return near your starting point so `slam_toolbox` closes the loop and aligns the walls cleanly.
+3. **Save the new map** (while mapping is STILL running, open a **second Pi terminal** and replace `new_room` with your map name):
+   ```bash
+   ros2 run nav2_map_server map_saver_cli -f ~/amr_ws/src/amr_nav/maps/new_room
+   cd ~/amr_ws
+   colcon build --symlink-install --packages-select amr_nav --allow-overriding amr_nav
+   ```
+4. **Stop mapping** by pressing **`Ctrl + C`** in the first Pi terminal and waiting 3–5 seconds.
+5. **Launch navigation on the new map** (and close Remmina):
+   ```bash
+   ros2 launch amr_fleet pi_robot.launch.py map:=$HOME/amr_ws/src/amr_nav/maps/new_room.yaml launch_dashboard:=true
+   ```
+   Open `http://<PI_IP>:8080` in your laptop browser. The dashboard automatically selects `new_room` — use **`Set Pose`**, then add your room nodes (`+ Node`) and corridors (`+ Edge`) and click **`Save Graph`**.
+
+---
+
 ## 6. Debugging & Troubleshooting Playbook
 
 When something goes wrong, open a **Terminal on the Pi** (via Remmina) and follow the matching symptom below.

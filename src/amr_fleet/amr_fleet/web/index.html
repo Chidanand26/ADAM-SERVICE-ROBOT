@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADAM ServiceBot — VDA5050 Fleet &amp; Room Navigation Dashboard</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" id="connDot"></span>
+      <div>
+        <h1>ADAM ServiceBot</h1>
+        <small id="subHeader">VDA5050 v2.0.0 • Offloaded Operator Console</small>
+      </div>
+    </div>
+
+    <div class="hud-pills">
+      <div class="pill"><span class="lbl">CONN</span><strong id="hudConn">OFFLINE</strong></div>
+      <div class="pill"><span class="lbl">MODE</span><strong id="hudMode">--</strong></div>
+      <div class="pill"><span class="lbl">LIDAR</span><strong id="hudScan">-- Hz</strong></div>
+      <div class="pill"><span class="lbl">LOC</span><strong id="hudLoc">--%</strong></div>
+      <div class="pill"><span class="lbl">PI</span><strong id="hudPi">--</strong></div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="mode-switch">
+        <button class="seg-btn active" id="btnViewOperator">Operator &amp; Map</button>
+        <button class="seg-btn" id="btnViewKiosk">Service Kiosk</button>
+      </div>
+      <button class="btn btn-warn" id="btnPause">Pause</button>
+      <button class="btn btn-secondary" id="btnCancel">Cancel</button>
+      <button class="btn btn-estop" id="btnEstop">E-STOP</button>
+    </div>
+  </header>
+
+  <div id="confirmBanner" class="confirm-banner hidden">
+    <div>
+      <strong>Robot Arrived — Waiting for Delivery Confirmation</strong>
+      <span id="confirmDesc">Tap Confirm when pickup/dropoff is complete to continue mission.</span>
+    </div>
+    <button class="btn btn-primary btn-lg" id="btnConfirmDelivery">Confirm Delivery &amp; Continue</button>
+  </div>
+
+  <!-- OPERATOR & MAP WORKSPACE -->
+  <main id="operatorView" class="workspace">
+    <section class="panel left-panel">
+      <div class="panel-header">
+        <h2>Quick Room Goals</h2>
+        <select id="mapSelect" class="select"></select>
+      </div>
+      <div id="roomList" class="room-grid"></div>
+
+      <div class="divider"></div>
+      <div class="panel-header">
+        <h2>Multi-Stop Mission Queue</h2>
+        <button class="btn btn-xs btn-ghost" id="btnClearMission">Clear</button>
+      </div>
+      <div id="missionQueue" class="mission-queue">
+        <div class="muted">Tap "+ Queue" on rooms below or click "+ Add Stop"</div>
+      </div>
+      <div class="row gap-sm">
+        <select id="missionStopSelect" class="select"></select>
+        <select id="missionActionSelect" class="select">
+          <option value="">Pass / Stop</option>
+          <option value="confirmDelivery">Confirm Delivery</option>
+          <option value="wait">Wait 5s</option>
+        </select>
+        <button class="btn btn-secondary" id="btnAddStop">+ Add</button>
+      </div>
+      <button class="btn btn-primary full-width mt-sm" id="btnRunMission">Dispatch VDA5050 Mission</button>
+
+      <div class="divider"></div>
+      <div class="panel-header">
+        <h2>Manual Drive (Priority Override)</h2>
+        <span class="badge" id="manualBadge">AUTO</span>
+      </div>
+      <div class="dpad">
+        <div></div>
+        <button class="pad-btn" data-vx="0.22" data-w="0">▲</button>
+        <div></div>
+        <button class="pad-btn" data-vx="0" data-w="0.55">↺</button>
+        <button class="pad-btn stop" id="btnPadStop">■</button>
+        <button class="pad-btn" data-vx="0" data-w="-0.55">↻</button>
+        <div></div>
+        <button class="pad-btn" data-vx="-0.12" data-w="0">▼</button>
+        <div></div>
+      </div>
+    </section>
+
+    <section class="panel map-panel">
+      <div class="map-toolbar">
+        <div class="tool-group">
+          <button class="tool-btn active" data-tool="tap">Tap Node</button>
+          <button class="tool-btn" data-tool="nav_pose">Nav Goal</button>
+          <button class="tool-btn" data-tool="init_pose">Set Pose</button>
+          <button class="tool-btn" data-tool="add_node">+ Node</button>
+          <button class="tool-btn" data-tool="add_edge">+ Edge</button>
+          <button class="tool-btn" data-tool="delete">Delete</button>
+        </div>
+        <div class="tool-group">
+          <button class="btn btn-xs btn-secondary" id="btnSaveGraph">Save Graph</button>
+          <button class="btn btn-xs btn-ghost" id="btnExportGeo">GeoJSON</button>
+          <button class="btn btn-xs btn-ghost" id="btnFitMap">Fit</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="mapCanvas"></canvas>
+        <div class="map-overlay-info" id="mapOverlayInfo">
+          Pose: (0.00, 0.00, 0°) • Tool: Tap Node
+        </div>
+      </div>
+
+      <!-- Inline Node Creation / Edge Creation Controls -->
+      <div id="graphEditorBar" class="graph-editor-bar">
+        <label>Node Name <input id="newNodeName" type="text" value="Room 4" /></label>
+        <label>Category
+          <select id="newNodeCat">
+            <option value="room">Room</option>
+            <option value="corridor">Corridor</option>
+            <option value="door">Doorway</option>
+            <option value="dock">Home Dock</option>
+            <option value="kitchen">Kitchen / Pickup</option>
+          </select>
+        </label>
+        <label>Edge Max m/s <input id="newEdgeSpeed" type="number" step="0.05" min="0.08" max="0.45" value="0.22" /></label>
+        <label class="chk"><input id="newEdgeBidi" type="checkbox" checked /> Bidirectional</label>
+      </div>
+    </section>
+
+    <section class="panel right-panel">
+      <div class="panel-header">
+        <h2>VDA5050 Inspector</h2>
+        <div class="row gap-xs">
+          <button class="btn btn-xs btn-ghost" id="btnReqState">State</button>
+          <button class="btn btn-xs btn-ghost" id="btnReqFact">Factsheet</button>
+        </div>
+      </div>
+
+      <div class="status-card" id="orderSummaryCard">
+        <div class="kv"><span>Order ID</span><strong id="stOrderId">Idle</strong></div>
+        <div class="kv"><span>Last Node</span><strong id="stLastNode">--</strong></div>
+        <div class="kv"><span>Remaining</span><strong id="stRemaining">0 nodes</strong></div>
+        <div class="kv"><span>Velocity</span><strong id="stVelocity">0.00 m/s</strong></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="state">State</button>
+        <button class="tab-btn" data-tab="order">Order</button>
+        <button class="tab-btn" data-tab="factsheet">Factsheet</button>
+        <button class="tab-btn" data-tab="errors">Health</button>
+      </div>
+      <pre id="vdaJsonView" class="json-view">Waiting for VDA5050 telemetry...</pre>
+    </section>
+  </main>
+
+  <!-- SELLABLE SERVICE KIOSK VIEW -->
+  <main id="kioskView" class="kiosk hidden">
+    <div class="kiosk-status-bar">
+      <div>
+        <div class="kiosk-label">CURRENT STATUS</div>
+        <div class="kiosk-status-text" id="kioskStatus">Ready for Dispatch</div>
+      </div>
+      <div class="kiosk-meta" id="kioskMeta">Select any room below to send the robot</div>
+    </div>
+
+    <div id="kioskRoomGrid" class="kiosk-grid"></div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

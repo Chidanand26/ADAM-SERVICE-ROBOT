@@ -1,0 +1,94 @@
+{
+  "map_id": "cabin1",
+  "nodes": [
+    {
+      "id": "dock",
+      "name": "Home Dock",
+      "category": "dock",
+      "x": -0.62,
+      "y": -0.38,
+      "yaw": 0.0,
+      "tolerance_xy": 0.20,
+      "wait_s": 0.0,
+      "description": "Default starting & docking station"
+    },
+    {
+      "id": "corridor_main",
+      "name": "Main Corridor",
+      "category": "corridor",
+      "x": 1.33,
+      "y": -0.52,
+      "yaw": -0.10,
+      "tolerance_xy": 0.35,
+      "wait_s": 0.0,
+      "description": "Central hallway junction"
+    },
+    {
+      "id": "room_1",
+      "name": "Room 1 (Reception)",
+      "category": "room",
+      "x": -1.28,
+      "y": 0.98,
+      "yaw": 2.0,
+      "tolerance_xy": 0.25,
+      "wait_s": 0.0,
+      "description": "Front cabin / reception stop"
+    },
+    {
+      "id": "room_2",
+      "name": "Room 2 (Cabin)",
+      "category": "room",
+      "x": 2.58,
+      "y": -1.38,
+      "yaw": -0.50,
+      "tolerance_xy": 0.25,
+      "wait_s": 0.0,
+      "description": "Cabin 2 delivery destination"
+    },
+    {
+      "id": "room_3",
+      "name": "Room 3 (Lounge)",
+      "category": "room",
+      "x": 4.08,
+      "y": -1.62,
+      "yaw": -0.20,
+      "tolerance_xy": 0.25,
+      "wait_s": 0.0,
+      "description": "East lounge stop"
+    }
+  ],
+  "edges": [
+    {
+      "id": "dock_to_corridor",
+      "source": "dock",
+      "target": "corridor_main",
+      "bidirectional": true,
+      "max_speed": 0.25,
+      "cost_factor": 1.0
+    },
+    {
+      "id": "dock_to_room1",
+      "source": "dock",
+      "target": "room_1",
+      "bidirectional": true,
+      "max_speed": 0.22,
+      "cost_factor": 1.0
+    },
+    {
+      "id": "corridor_to_room2",
+      "source": "corridor_main",
+      "target": "room_2",
+      "bidirectional": true,
+      "max_speed": 0.20,
+      "cost_factor": 1.0
+    },
+    {
+      "id": "room2_to_room3",
+      "source": "room_2",
+      "target": "room_3",
+      "bidirectional": true,
+      "max_speed": 0.22,
+      "cost_factor": 1.0
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "map_id": "roomtest",
+  "nodes": [
+    {
+      "id": "dock",
+      "name": "Home Dock",
+      "category": "dock",
+      "x": 0.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "tolerance_xy": 0.20,
+      "wait_s": 0.0,
+      "description": "Home origin"
+    },
+    {
+      "id": "hallway",
+      "name": "Hallway",
+      "category": "corridor",
+      "x": 0.43,
+      "y": 0.78,
+      "yaw": 1.05,
+      "tolerance_xy": 0.35,
+      "wait_s": 0.0,
+      "description": "Center passage"
+    },
+    {
+      "id": "room_1",
+      "name": "Room 1",
+      "category": "room",
+      "x": 0.97,
+      "y": 2.03,
+      "yaw": 1.1,
+      "tolerance_xy": 0.25,
+      "wait_s": 0.0,
+      "description": "Room 1 goal"
+    },
+    {
+      "id": "room_2",
+      "name": "Room 2",
+      "category": "room",
+      "x": -0.78,
+      "y": 2.42,
+      "yaw": 2.5,
+      "tolerance_xy": 0.25,
+      "wait_s": 0.0,
+      "description": "Room 2 goal"
+    },
+    {
+      "id": "room_3",
+      "name": "Room 3",
+      "category": "room",
+      "x": -0.17,
+      "y": -0.93,
+      "yaw": -1.57,
+      "tolerance_xy": 0.25,
+      "wait_s": 0.0,
+      "description": "Room 3 goal"
+    }
+  ],
+  "edges": [
+    {
+      "id": "dock_to_hall",
+      "source": "dock",
+      "target": "hallway",
+      "bidirectional": true,
+      "max_speed": 0.25,
+      "cost_factor": 1.0
+    },
+    {
+      "id": "hall_to_r1",
+      "source": "hallway",
+      "target": "room_1",
+      "bidirectional": true,
+      "max_speed": 0.20,
+      "cost_factor": 1.0
+    },
+    {
+      "id": "hall_to_r2",
+      "source": "hallway",
+      "target": "room_2",
+      "bidirectional": true,
+      "max_speed": 0.20,
+      "cost_factor": 1.0
+    },
+    {
+      "id": "dock_to_r3",
+      "source": "dock",
+      "target": "room_3",
+      "bidirectional": true,
+      "max_speed": 0.22,
+      "cost_factor": 1.0
+    }
+  ]
+}

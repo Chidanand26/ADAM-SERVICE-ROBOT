@@ -1,0 +1,23 @@
+# Systemd service template for auto-starting ADAM ServiceBot headless on Raspberry Pi
+# Install on Pi:
+#   sudo cp adam-robot.service /etc/systemd/system/adam-robot.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now adam-robot.service
+
+[Unit]
+Description=ADAM ServiceBot Headless Navigation & VDA5050 Runtime
+After=network-online.target bluetooth.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ar08
+Environment="ROS_DOMAIN_ID=42"
+ExecStart=/bin/bash -lc "source /opt/ros/lyrical/setup.bash && source ~/amr_ws/install/setup.bash && ros2 launch amr_fleet pi_robot.launch.py"
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

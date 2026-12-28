@@ -12,9 +12,15 @@ __pycache__/
 # Nested upstream git repository (see patches/sllidar_ros2-lyrical.patch)
 src/sllidar_ros2/
 
-# Editor / OS clutter
+# ADAM Studio runtime/secret files
+adam_studio/pin.txt
+adam_studio/logs/
+adam_studio/nav2_params_studio.yaml
+
+# Editor / backup / OS clutter
 .vscode/
 .idea/
+*.orig
 *.swp
 *.swo
 *~

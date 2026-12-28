@@ -7,6 +7,7 @@ from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Imu, JointState
 from std_srvs.srv import Trigger
 from tf2_ros import TransformBroadcaster
+from std_msgs.msg import Int64MultiArray
 
 NL = bytes((10,))
 
@@ -76,6 +77,7 @@ class BaseNode(Node):
         self.odom_pub = self.create_publisher(Odometry, 'odom', 10)
         self.js_pub = self.create_publisher(JointState, 'joint_states', 10)
         self.imu_pub = self.create_publisher(Imu, 'imu/data', 10)
+        self.diag_pub = self.create_publisher(Int64MultiArray, 'wheel_diag', 10)
         self.create_service(Trigger, '~/calibrate_imu', self.on_calibrate_imu)
         self.tf = TransformBroadcaster(self)
         self.create_timer(0.05, self.send_cmd)    # 20 Hz commands
@@ -114,6 +116,7 @@ class BaseNode(Node):
             parts = line.decode(errors='ignore').split()
             if len(parts) == 5 and parts[0] == 'O':
                 self.on_odom(int(parts[1]), int(parts[2]))
+                self.diag_pub.publish(Int64MultiArray(data=[int(p) for p in parts[1:5]]))
             elif len(parts) == 7 and parts[0] == 'M':
                 try:
                     self.on_imu(

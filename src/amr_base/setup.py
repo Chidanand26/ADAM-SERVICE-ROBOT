@@ -27,6 +27,7 @@ setup(
         'console_scripts': [
             'base_node = amr_base.base_node:main',
             'scan_filter = amr_base.scan_filter:main',
+            'motion_watchdog = amr_base.motion_watchdog:main',
         ],
     },
 )

@@ -70,7 +70,7 @@ class CmdVelMuxNode(Node):
     def _on_estop(self, msg: Bool):
         if bool(msg.data) != self.estop:
             self.estop = bool(msg.data)
-            self.get_logger().warn(f'Software E-STOP {"ENGAGED" if self.estop else "CLEARED"}')
+            self.get_logger().warning(f'Software E-STOP {"ENGAGED" if self.estop else "CLEARED"}')
         if self.estop:
             self.cmd_pub.publish(Twist())
 
@@ -133,7 +133,11 @@ def main():
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
-    node.cmd_pub.publish(Twist())
+    if rclpy.ok():
+        try:
+            node.cmd_pub.publish(Twist())
+        except Exception:
+            pass
     node.destroy_node()
     rclpy.try_shutdown()
 

@@ -193,7 +193,7 @@ class ESP32WiFiDriver(Node):
             except BlockingIOError:
                 break
             except Exception as e:
-                self.get_logger().warn(f'Error processing UDP telemetry: {e}')
+                self.get_logger().warning(f'Error processing UDP telemetry: {e}')
                 break
 
 

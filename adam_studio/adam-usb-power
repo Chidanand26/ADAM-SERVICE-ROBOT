@@ -1,0 +1,26 @@
+#!/bin/bash
+# Switches the power of the Pi 5's USB sockets off and on again, like pulling out every USB cable.
+# Used by ADAM Studio when the LiDAR's or ESP32's USB link freezes. Takes no options.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+OFF=6
+
+for d in /sys/block/sd*; do
+  [ -e "$d" ] && readlink -f "$d" | grep -q /usb && { echo "A USB disk is plugged in, so the power stays on."; exit 3; }
+done
+command -v uhubctl >/dev/null || { echo "uhubctl is not installed"; exit 4; }
+
+hubs=()                                   # the four root hubs behind the Pi 5's USB sockets
+for h in /sys/bus/usb/devices/usb*; do
+  readlink -f "$h" | grep -q xhci && hubs+=("$(cat "$h/busnum")")
+done
+[ ${#hubs[@]} -gt 0 ] || { echo "No USB sockets found"; exit 5; }
+
+on() { for n in "${hubs[@]}"; do uhubctl -e -l "$n" -a on >/dev/null 2>&1; done; }
+trap on EXIT                              # whatever happens, never leave the sockets switched off
+bad=0
+for n in "${hubs[@]}"; do uhubctl -e -l "$n" -a off >/dev/null 2>&1 || bad=1; done
+sleep $OFF
+on
+trap - EXIT
+[ $bad = 0 ] || { echo "Not every USB socket could be switched off"; exit 6; }
+echo "USB power was off for $OFF seconds"

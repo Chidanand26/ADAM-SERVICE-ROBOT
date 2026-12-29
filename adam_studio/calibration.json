@@ -1,0 +1,17 @@
+{
+  "front": 0.23,
+  "back": 0.22,
+  "width": 0.59,
+  "inflation": 0.45,
+  "falloff": 5.5,
+  "stop_front": 0.22,
+  "stop_back": 0.18,
+  "stop_side": 0.03,
+  "lookahead_stop": 1.2,
+  "speed": 0.2,
+  "turn": 0.4,
+  "reach": 0.2,
+  "angle": 12.0,
+  "wheel": 0.14,
+  "track": 0.47
+}

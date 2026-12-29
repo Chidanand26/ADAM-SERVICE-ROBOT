@@ -27,14 +27,22 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 
 
-# Measured from live /scan on this AMR (with padding for RPLiDAR angular jitter):
+# Measured from live /scan_raw on this AMR across two runs (Dec 23 20:45 and 20:53,
+# where the LiDAR angle shifted +15 deg rigidly between restarts).
+# Wide enough to catch the 4 diagonal corner pillars even with +/-15 deg drift,
+# while leaving the entire front cone (-36..+46 deg) clear down to min_range (0.15 m)
+# and keeping walls behind the pillars (> 0.36 m) completely intact.
 # Flat list of triplets: [min_deg, max_deg, max_range_m, ...]
 DEFAULT_PILLAR_MASKS_DEG = [
-    -138.0, -118.0, 0.37,  # Rear-Right pillar  (measured -132.3..-123.3 deg, r=0.294..0.310 m)
-    -67.0,  -46.0,  0.34,  # Front-Right pillar (measured  -61.6.. -51.5 deg, r=0.251..0.269 m)
-    49.0,    70.0,  0.34,  # Front-Left pillar  (measured  +55.2.. +64.9 deg, r=0.227..0.241 m)
-    128.0,  150.0,  0.36,  # Rear-Left pillar   (measured +134.3..+144.3 deg, r=0.268..0.285 m)
+    -142.0, -104.0, 0.36,  # Rear-Right pillar  (-132..-123 deg / shifted -112 deg, r~0.29..0.31 m)
+    -70.0,  -36.0,  0.34,  # Front-Right pillar (-62..-52 deg   / shifted -44 deg,  r~0.25..0.27 m)
+    46.0,    82.0,  0.34,  # Front-Left pillar  (+55..+65 deg   / shifted +73 deg,  r~0.23..0.24 m)
+    124.0,  164.0,  0.36,  # Rear-Left pillar   (+134..+144 deg / shifted +155 deg, r~0.27..0.29 m)
 ]
+
+
+def _wrap_deg(angle_deg: float) -> float:
+    return ((angle_deg + 180.0) % 360.0) - 180.0
 
 
 class ScanFilterNode(Node):
@@ -43,10 +51,11 @@ class ScanFilterNode(Node):
 
         self.input_topic = self.declare_parameter('input_topic', 'scan_raw').value
         self.output_topic = self.declare_parameter('output_topic', 'scan').value
-        # Drop any hit closer than min_range (all 4 pillars are at r=0.217..0.317 m).
-        # Unlike fixed angle wedges, this keeps working even if the LiDAR zero-angle shifts.
-        self.min_range = float(self.declare_parameter('min_range', 0.35).value)
-        flat_masks = self.declare_parameter('pillar_masks_deg', []).value
+        # Only drop RPLiDAR A1 near-field noise (< 0.15 m), NOT 0.35 m!
+        # A 360-deg min_range=0.35 m erased people standing right in front of the robot.
+        # The 4 diagonal pillars are masked selectively via pillar_masks_deg instead.
+        self.min_range = float(self.declare_parameter('min_range', 0.15).value)
+        flat_masks = self.declare_parameter('pillar_masks_deg', DEFAULT_PILLAR_MASKS_DEG).value
         mask_mode = self.declare_parameter('mask_value', 'nan').value
         self.mask_val = float('inf') if mask_mode == 'inf' else float('nan')
 
@@ -79,8 +88,9 @@ class ScanFilterNode(Node):
             return False
         if self.min_range > 0.0 and rng < self.min_range:
             return True
+        ang = _wrap_deg(angle_deg)
         for min_deg, max_deg, max_r in self.masks:
-            if min_deg <= angle_deg <= max_deg and rng <= max_r:
+            if min_deg <= ang <= max_deg and rng <= max_r:
                 return True
         return False
 

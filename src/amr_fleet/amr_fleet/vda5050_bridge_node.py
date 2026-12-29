@@ -197,7 +197,7 @@ class Vda5050BridgeNode(Node):
     # ------------------------------------------------------------------
     def _init_mqtt(self):
         if mqtt is None:
-            self.get_logger().warn('mqtt_enabled=true but paho-mqtt is not installed; running ROS2-only transport.')
+            self.get_logger().warning('mqtt_enabled=true but paho-mqtt is not installed; running ROS2-only transport.')
             return
         try:
             client = mqtt.Client(client_id=f'vda5050-{self.serial}')
@@ -612,7 +612,7 @@ class Vda5050BridgeNode(Node):
                 pass  # Paused or superseded
             else:
                 self.last_nav_error = f'nav2Aborted(status={status}) at {cur_node["nodeId"]}'
-                self.get_logger().warn(self.last_nav_error)
+                self.get_logger().warning(self.last_nav_error)
 
     def _mark_node_reached_locked(self, node: Dict[str, Any], edges: List[Dict[str, Any]]):
         self.last_node_id = node['nodeId']

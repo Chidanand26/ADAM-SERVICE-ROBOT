@@ -81,6 +81,8 @@ def _build_nodes(context):
             'use_sim_time': 'false',
             'autostart': autostart,
             'use_composition': 'False',
+            'use_keepout_zones': 'false',
+            'use_speed_zones': 'false',
         }.items(),
     )
 

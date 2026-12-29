@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 from ament_index_python.packages import get_package_share_directory
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
 from nav_msgs.msg import OccupancyGrid, Path as NavPath
 import numpy as np
 from PIL import Image
@@ -36,6 +36,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
+from std_srvs.srv import Empty
 import yaml
 
 from amr_fleet.hybrid_graph import (
@@ -44,6 +45,7 @@ from amr_fleet.hybrid_graph import (
     save_graph,
     to_nav2_route_geojson,
 )
+from amr_fleet.scan_matcher import MapMatcher
 from amr_fleet.vda5050 import (
     DEFAULT_MANUFACTURER,
     DEFAULT_SERIAL,
@@ -150,6 +152,10 @@ class DashboardRosNode(Node):
         self.scan_pts: List[List[float]] = []
         self.path_pts: List[List[float]] = []
         self._last_scan_push = 0.0
+        self.last_scan: Optional[Dict[str, Any]] = None
+        self.matcher: Optional[MapMatcher] = None
+        self.matcher_map_id: Optional[str] = None
+        self._matcher_lock = threading.Lock()
 
         self._sse_clients: List[queue.Queue] = []
 
@@ -157,6 +163,11 @@ class DashboardRosNode(Node):
         self.order_pub = self.create_publisher(String, '/vda5050/order', 10)
         self.instant_pub = self.create_publisher(String, '/vda5050/instant_actions', 10)
         self.teleop_pub = self.create_publisher(Twist, 'cmd_vel_teleop', 10)
+        self.initialpose_pub = self.create_publisher(PoseWithCovarianceStamped, '/initialpose', 10)
+
+        # AMCL localization services
+        self.global_loc_client = self.create_client(Empty, '/reinitialize_global_localization')
+        self.nomotion_client = self.create_client(Empty, '/request_nomotion_update')
 
         # Subscriptions
         transient_qos = QoSProfile(
@@ -181,6 +192,8 @@ class DashboardRosNode(Node):
             data = json.loads(msg.data)
             with self._lock:
                 self.vda_state = data
+                if not data.get('nodeStates'):
+                    self.path_pts = []
                 if data.get('agvPosition', {}).get('mapId'):
                     self.default_map_id = str(data['agvPosition']['mapId'])
                     if self.live_map_info is not None:
@@ -250,6 +263,17 @@ class DashboardRosNode(Node):
                 'origin_y': float(msg.info.origin.position.y),
                 'source': 'ros_topic',
             }
+            raw_grid = np.asarray(msg.data, dtype=np.int8).reshape((h, w)).copy()
+            res = float(msg.info.resolution)
+            ox = float(msg.info.origin.position.x)
+            oy = float(msg.info.origin.position.y)
+            mid = self.default_map_id
+
+        # Precompute distance/likelihood field for auto-localization off the lock
+        matcher = MapMatcher(raw_grid, res, ox, oy)
+        with self._matcher_lock:
+            self.matcher = matcher
+            self.matcher_map_id = mid
 
     def _on_plan(self, msg: NavPath):
         if not msg.poses:
@@ -265,10 +289,24 @@ class DashboardRosNode(Node):
             last = msg.poses[-1].pose.position
             pts.append([round(last.x, 3), round(last.y, 3)])
         with self._lock:
+            # Drop stale planner paths that arrive when no order is active.
+            if self.vda_state and not self.vda_state.get('nodeStates'):
+                self.path_pts = []
+                return
             self.path_pts = pts
 
     def _on_scan(self, msg: LaserScan):
         now = time.monotonic()
+        raw_scan = {
+            'ranges': list(msg.ranges),
+            'angle_min': float(msg.angle_min),
+            'angle_increment': float(msg.angle_increment),
+            'range_min': float(msg.range_min),
+            'range_max': float(msg.range_max),
+            'stamp_mono': now,
+        }
+        with self._lock:
+            self.last_scan = raw_scan
         if now - self._last_scan_push < 0.12:
             return
         self._last_scan_push = now
@@ -279,9 +317,9 @@ class DashboardRosNode(Node):
             ry = float(pos.get('y', 0.0))
             ryaw = float(pos.get('theta', 0.0))
 
-        # Offset from base_footprint to laser_frame (~+0.19m forward per URDF)
-        lx = rx + 0.19 * math.cos(ryaw)
-        ly = ry + 0.19 * math.sin(ryaw)
+        # Offset from base_footprint to laser_frame (+0.180m forward per URDF)
+        lx = rx + 0.180 * math.cos(ryaw)
+        ly = ry + 0.180 * math.sin(ryaw)
 
         ranges = msg.ranges
         stride = max(1, len(ranges) // 120)
@@ -378,6 +416,100 @@ class DashboardRosNode(Node):
         t.linear.x = max(-0.45, min(0.45, float(vx)))
         t.angular.z = max(-1.0, min(1.0, float(omega)))
         self.teleop_pub.publish(t)
+
+    def publish_initial_pose(self, x: float, y: float, theta: float, cov_xy: float = 0.04, cov_yaw: float = 0.04):
+        msg = PoseWithCovarianceStamped()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = 'map'
+        msg.pose.pose.position.x = float(x)
+        msg.pose.pose.position.y = float(y)
+        msg.pose.pose.orientation.z = math.sin(float(theta) / 2.0)
+        msg.pose.pose.orientation.w = math.cos(float(theta) / 2.0)
+        msg.pose.covariance[0] = float(cov_xy)
+        msg.pose.covariance[7] = float(cov_xy)
+        msg.pose.covariance[35] = float(cov_yaw)
+        self.initialpose_pub.publish(msg)
+
+    def _trigger_nomotion_updates(self, count: int = 3):
+        if not self.nomotion_client.service_is_ready():
+            return False
+
+        def worker():
+            for i in range(count):
+                time.sleep(0.15 if i == 0 else 0.12)
+                if not rclpy.ok():
+                    return
+                try:
+                    self.nomotion_client.call_async(Empty.Request())
+                except Exception:
+                    return
+
+        threading.Thread(target=worker, daemon=True).start()
+        return True
+
+    def _get_matcher_and_scan(self, map_id: Optional[str] = None) -> Tuple[MapMatcher, Dict[str, Any]]:
+        with self._lock:
+            scan = self.last_scan
+        if scan is None or (time.monotonic() - scan['stamp_mono']) > 3.0:
+            raise ValueError('No fresh LiDAR scan available yet.')
+        with self._matcher_lock:
+            matcher = self.matcher
+            matcher_mid = self.matcher_map_id
+        mid = map_id or self.default_map_id
+        if matcher is None or (map_id and matcher_mid != mid):
+            yp = self.disk_maps.get(mid)
+            if not yp or not yp.is_file():
+                raise ValueError('Map grid is not loaded yet.')
+            matcher = MapMatcher.from_yaml(yp)
+            with self._matcher_lock:
+                self.matcher = matcher
+                self.matcher_map_id = mid
+        return matcher, scan
+
+    def localize_snap(
+        self,
+        x: float,
+        y: float,
+        theta: float,
+        radius_m: float = 1.2,
+        yaw_window_deg: float = 50.0,
+        apply_pose: bool = True,
+        min_hit_rate: float = 0.40,
+    ) -> Dict[str, Any]:
+        matcher, scan = self._get_matcher_and_scan()
+        res = matcher.match_local(
+            scan, x0=x, y0=y, yaw0=theta,
+            radius_m=max(0.25, min(3.0, float(radius_m))),
+            yaw_window_deg=max(10.0, min(180.0, float(yaw_window_deg))),
+        )
+        applied = False
+        if apply_pose and res['hit_rate'] >= float(min_hit_rate):
+            self.publish_initial_pose(res['x'], res['y'], res['theta'])
+            self._trigger_nomotion_updates(3)
+            applied = True
+        res['applied'] = applied
+        return res
+
+    def localize_global(
+        self,
+        apply_pose: bool = True,
+        min_hit_rate: float = 0.45,
+    ) -> Dict[str, Any]:
+        matcher, scan = self._get_matcher_and_scan()
+        res = matcher.match_global(scan)
+        applied = False
+        if apply_pose and res['hit_rate'] >= float(min_hit_rate):
+            self.publish_initial_pose(res['x'], res['y'], res['theta'], cov_xy=0.06, cov_yaw=0.06)
+            self._trigger_nomotion_updates(3)
+            applied = True
+        res['applied'] = applied
+        return res
+
+    def spread_amcl_particles(self) -> Tuple[bool, str]:
+        if not self.global_loc_client.wait_for_service(timeout_sec=1.0):
+            return False, 'AMCL global localization service is not ready.'
+        self.global_loc_client.call_async(Empty.Request())
+        return True, 'AMCL particles spread across the map. Drive or turn slowly to converge.'
 
 
 def make_handler(node: DashboardRosNode, web_dir: Path):
@@ -590,6 +722,42 @@ def make_handler(node: DashboardRosNode, web_dir: Path):
                 omega = float(body.get('omega', 0.0))
                 node.publish_teleop(vx, omega)
                 self._send_json({'ok': True})
+                return
+
+            if path == '/api/localize/snap':
+                try:
+                    rx, ry, rth = node.current_pose()
+                    x = float(body.get('x', rx))
+                    y = float(body.get('y', ry))
+                    th = float(body.get('theta', rth))
+                    res = node.localize_snap(
+                        x=x,
+                        y=y,
+                        theta=th,
+                        radius_m=float(body.get('radius', 1.2)),
+                        yaw_window_deg=float(body.get('yaw_window_deg', 50.0)),
+                        apply_pose=bool(body.get('apply', True)),
+                        min_hit_rate=float(body.get('min_hit_rate', 0.40)),
+                    )
+                    self._send_json({'ok': True, **res})
+                except Exception as exc:
+                    self._send_json({'ok': False, 'error': str(exc)}, 400)
+                return
+
+            if path == '/api/localize/global':
+                try:
+                    res = node.localize_global(
+                        apply_pose=bool(body.get('apply', True)),
+                        min_hit_rate=float(body.get('min_hit_rate', 0.45)),
+                    )
+                    self._send_json({'ok': True, **res})
+                except Exception as exc:
+                    self._send_json({'ok': False, 'error': str(exc)}, 400)
+                return
+
+            if path == '/api/localize/spread':
+                ok, msg = node.spread_amcl_particles()
+                self._send_json({'ok': ok, 'message': msg, 'error': None if ok else msg}, 200 if ok else 503)
                 return
 
             self.send_error(HTTPStatus.NOT_FOUND, 'Unknown API endpoint')

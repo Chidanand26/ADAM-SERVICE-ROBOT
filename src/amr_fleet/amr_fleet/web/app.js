@@ -359,8 +359,9 @@
       ctx.fillText(`${Number(e.max_speed || 0.25).toFixed(2)}m/s`, mx + 4, my - 4);
     });
 
-    // 3. Planned Nav2 Path
-    if (state.path && state.path.length > 1) {
+    // 3. Planned Nav2 Path (only while an order has remaining nodes)
+    const activeNodes = (state.vda.state && state.vda.state.nodeStates) || [];
+    if (activeNodes.length > 0 && state.path && state.path.length > 1) {
       ctx.strokeStyle = '#34d399';
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 4]);
@@ -773,6 +774,7 @@
         if (msg.health) state.health = msg.health;
         if (msg.scan) state.scan = msg.scan;
         if (msg.path) state.path = msg.path;
+        if (!((state.vda.state && state.vda.state.nodeStates) || []).length) state.path = [];
         updateHud();
         draw();
       } catch (_) {}

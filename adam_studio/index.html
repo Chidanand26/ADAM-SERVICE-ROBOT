@@ -121,6 +121,19 @@
   .busy { position: absolute; inset: 0; background: #111b1f; padding: 40px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; z-index: 4; overflow: auto; }
   .busy h2 { font-size: 28px; line-height: 1.15; } .busy p { color: var(--soft); max-width: 30em; } .busy pre { font-size: 12px; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10px; }
 
+  /* ---- calibration ---- */
+  #calib { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 400px; }
+  .draw { position: relative; min-width: 0; background: #111b1f; } .draw .hint { max-width: calc(100% - 24px); }
+  .cside { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .cform { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 16px; }
+  .cform h2 { font-size: 18px; margin: 18px 0 2px; } .cform p { font-size: 15px; color: var(--soft); margin: 4px 0 8px; }
+  .cf { display: grid; grid-template-columns: 1fr 44px 78px 44px; align-items: center; gap: 6px; min-height: 58px; border-bottom: 1px solid var(--line); line-height: 1.2; }
+  .cf small { display: block; color: var(--soft); font-size: 14px; } .cf.new small { color: var(--warn); }
+  .cf .t { width: 44px; padding: 0; font-size: 22px; }
+  .cf input { width: 100%; height: 44px; text-align: center; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
+  .cbar { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); } .cbar .t { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; font-size: 15px; } .cbar .main { background: var(--main); color: var(--main-text); }
+  .cform .pad { margin: 10px 0; }
+
   /* ---- dialogs ---- */
   .veil { position: fixed; inset: 0; background: rgba(12,22,26,.6); display: grid; place-items: center; z-index: 10; }
   .dlg { background: var(--bg); color: var(--text); border-radius: 14px; padding: 22px 26px; width: min(420px, 94vw); }
@@ -134,6 +147,7 @@
   .field { display: block; margin: 14px 0; } .field input, .field select { width: 100%; height: 50px; margin-top: 4px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); -webkit-user-select: text; user-select: text; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 88vw; background: #14282f; color: #fff; border: 1px solid #51666e; border-radius: 8px; padding: 13px 20px; z-index: 20; pointer-events: none; }
   @media (min-width: 621px) { body:not(.op) .toast { left: 18%; bottom: 40%; width: max-content; max-width: 32vw; } }
+  @media (min-width: 621px) { body.cal .toast { left: 30%; bottom: 84px; width: max-content; max-width: 52vw; } }
   .toast.bad { background: #a9221a; border-color: #a9221a; }
 
   @media (min-width: 1300px) {
@@ -147,7 +161,9 @@
     .side { padding: 16px 18px; } .place { font-size: 22px; } .places { grid-auto-rows: minmax(76px, 110px); } .step h2 { font-size: 32px; } .step p { font-size: 18px; } .b { min-height: 56px; padding: 0 20px; font-size: 18px; }
     #operator { grid-template-columns: 1fr 272px; } .t { height: 40px; padding: 0 10px; font-size: 15px; } .nav { padding: 10px 12px; } .pane { padding: 8px 12px; } .pop { top: 58px; } .pad { grid-template-columns: repeat(3, 72px); grid-auto-rows: 46px; gap: 6px; } .tabs button { height: 40px; }
   }
+  @media (max-height: 520px), (max-width: 900px) { #calib { grid-template-columns: 1fr 350px; } .modes button { padding: 0 9px; } }
   @media (max-width: 620px) {
+    #calib { grid-template-columns: 1fr; grid-template-rows: 38% 1fr; } .cside { border-left: 0; border-top: 1px solid var(--line); } .name { display: none; } .stop { padding: 0 14px; }
     header { flex-wrap: nowrap; } .status { display: none; } .stop { margin-left: auto; }
     #customer { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .face { padding: 14px 20px; gap: 6px; } .eyes { transform: scale(.55); transform-origin: left center; height: 66px; } .face.look .eyes { transform: scale(.55); }
     #operator { grid-template-columns: 1fr; grid-template-rows: 52% 1fr; } .rail { border-left: 0; border-top: 1px solid var(--line); overflow-y: auto; } .pane { overflow: visible; flex: none; }
@@ -160,6 +176,7 @@
   <div class="modes" role="group" aria-label="Screen mode">
     <button id="mCust" aria-pressed="true">Customer</button>
     <button id="mOp" aria-pressed="false">Operator</button>
+    <button id="mCal" aria-pressed="false">Calibration</button>
   </div>
   <div class="status" id="status" role="status">Connecting</div>
   <button class="stop" id="stop">Stop</button>
@@ -178,6 +195,7 @@
         <button class="t" data-tool="move" aria-pressed="true">Move map</button>
         <button class="t" data-tool="goal" aria-pressed="false">Go here</button>
         <button class="t" data-tool="pose" aria-pressed="false">Set position</button>
+        <button class="t" id="autoLocBtn">Auto-locate</button>
         <button class="t" id="editBtn" aria-pressed="false">Edit places</button>
         <button class="t" id="layBtn" aria-expanded="false">Layers</button>
         <span id="editTools" style="display:none" hidden>
@@ -219,9 +237,21 @@
           <span></span><button data-v="-0.12" data-w="0">Back</button><span></span>
         </div>
         <p id="dNote">Hold a button to drive. The robot stops when you let go. Obstacles are not avoided while you drive.</p>
+        <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+          <dl id="ps5Facts"></dl>
+          <div class="row" style="margin-top:8px"><button class="t" id="ps5Btn">Connect PS5</button></div>
+          <p id="ps5Note" style="margin:6px 0 0">Press the PS button on the controller to wake it. It connects automatically.</p>
+        </div>
       </div>
       <div class="pane" id="pHealth" hidden><dl id="hFacts"></dl><div id="probs"></div></div>
     </aside>
+  </section>
+  <section id="calib" hidden>
+    <div class="draw"><canvas id="cc" aria-label="The robot from above with its keep-clear area"></canvas><div class="over hint"><span id="cHint"></span><small id="cSub"></small></div></div>
+    <div class="cside">
+      <div class="cform" id="cForm"></div>
+      <div class="cbar"><button class="t main" id="cSave">Save and use</button><button class="t" id="cUndo">Undo</button><button class="t" id="cReset">Original values</button></div>
+    </div>
   </section>
 </main>
 <div id="dlgHost"></div>
@@ -233,8 +263,7 @@
 
   /* ===== settings ===== */
   var OPERATOR_IDLE_MIN = 10;                // back to Customer after this long untouched (never during a trip)
-  var FOOT = { front: 0.183, back: 0.167, half: 0.295 };  // robot outline, m (same as nav2_params)
-  var INFLATION = 0.37;                      // same as nav2_params
+  var FOOT = { front: 0.23, back: 0.22, half: 0.295 }, INFLATION = 0.40;   // robot outline and keep-clear distance, m; follow the Calibration tab
   var LINK_LOST_MS = 4000;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -269,6 +298,7 @@
       toast(type === 'eStop' ? 'Stop did not reach the robot. Switch off the motor power.' : 'That did not reach the robot. Check the connection and try again.', true); return false;
     });
   }
+  function inner() { return Math.min(FOOT.half, FOOT.front, FOOT.back); }
   function node(id) { return S.graph.nodes.filter(function (n) { return n.id === id; })[0] || null; }
   function dock() { return S.graph.nodes.filter(function (n) { return n.category === 'dock'; })[0] || null; }
   function isPlace(n) { return n && ['corridor', 'door', 'doorway', 'wait'].indexOf(n.category) < 0; }
@@ -288,6 +318,7 @@
     // the backend retries a failed route for as long as the trip is active, so report "blocked" while it stands still
     if (d.v > 0.03 || !d.active || d.paused || d.stop || d.waiting) S.still = Date.now();
     d.blocked = d.active && Date.now() - (S.still || Date.now()) > 5000 && d.errors.some(function (e) { return e.errorType === 'navigationError'; });
+    d.gaveUp = d.active ? '' : (d.errors.filter(function (e) { return e.errorType === 'navigationError'; })[0] || {}).errorDescription || '';
     // next real stop, skipping corridors and doors
     d.next = null;
     for (var i = 0; i < ns.length; i++) { var g = node(ns[i].nodeId); if (!g || isPlace(g)) { d.next = { id: ns[i].nodeId, name: g ? g.name : (ns[i].nodeDescription || ns[i].nodeId), dock: !!g && g.category === 'dock', pos: ns[i].nodePosition || g }; break; } }
@@ -322,9 +353,13 @@
   var beat = 0;
   function poll() {
     return fetch('/api/studio/state').then(function (r) { return r.json(); }).then(function (v) {
-      S.studio = v;
+      S.studio = v; if (v.cal) { var ck = JSON.stringify(v.cal); if (ck !== S.calKey) { S.calKey = ck; FOOT = { front: v.cal.front, back: v.cal.back, half: v.cal.width / 2 }; INFLATION = v.cal.inflation; if (!S.cali || !calDirty()) calOpen(); if (S.base && running()) load(true); } }
       if (v.epoch !== S.epoch) { S.epoch = v.epoch; modeChanged(); }
       else if (mode() === 'mapping' && ++beat % 2 === 0) load(true);
+      if (v.auto_loc && v.auto_loc.note && v.auto_loc.note !== S.locNoteShown && v.mode === 'nav') {
+        S.locNoteShown = v.auto_loc.note;
+        if (S.op) toast(v.auto_loc.note, v.auto_loc.state === 'weak' || !!v.auto_loc.ambiguous);
+      }
       tick();
     }, function () { S.studio = null; });
   }
@@ -342,7 +377,7 @@
       });
       if (m === 'mapping' && S.studio.note) toast(S.studio.note, true);
     }
-    document.querySelectorAll('[data-tool=goal],[data-tool=pose],#editBtn').forEach(function (b) { b.style.display = mapping() || !running() ? 'none' : ''; });
+    document.querySelectorAll('[data-tool=goal],[data-tool=pose],#autoLocBtn,#editBtn').forEach(function (b) { b.style.display = mapping() || !running() ? 'none' : ''; });
     maps(); places(); busy(); hint(); actKey = custKey = '';
   }
   function busy() {
@@ -393,22 +428,24 @@
   }
   function goBase() { var dk = dock(); if (dk) send('/api/navigate/room', { map_id: S.mapId, target: dk.id }); }
   function send(url, body) {
-    S.pend = Date.now(); S.pick = null;
-    return api(url, body).catch(function (e) { S.pend = 0; toast('The trip did not start: ' + e.message, true); });
+    var d = read(); if (d.stop) { toast('Release the safety stop first.', true); return Promise.resolve(); }
+    S.pend = Date.now(); S.pick = null; S.again = [url, body]; S.change = false;
+    return api(url, body).then(function () { if (d.paused) setTimeout(function () { act('stopPause'); }, 400); }).catch(function (e) { S.pend = 0; toast('The trip did not start: ' + e.message, true); });
   }
   function customer(d) {
     var c;
     if (mapping()) c = 'setup'; else if (!d.online || !running()) c = 'away'; else if (d.stop) c = 'stop'; else if (d.manual) c = 'manual'; else if (d.waiting) c = 'here';
-    else if (d.active) c = d.paused ? 'paused' : d.blocked ? 'blocked' : 'trip'; else if (Date.now() - S.pend < 5000) c = 'plan'; else c = S.pick ? 'pick' : 'home';
+    else if (d.active) c = S.change ? (S.pick ? 'pick' : 'home') : d.paused ? 'paused' : d.blocked ? 'blocked' : 'trip'; else if (Date.now() - S.pend < 5000) c = 'plan'; else c = S.pick ? 'pick' : d.gaveUp ? 'gaveup' : 'home';
+    if (!d.active) S.change = false;
     var here = node(d.st.lastNodeId), nm = d.next ? d.next.name : '';
-    var key = [c, nm, S.pick && S.pick.id, here && here.id, S.mapId, S.graph.nodes.map(function (n) { return n.id + n.name; }).join()].join('|');
+    var key = [c, S.change, d.gaveUp, nm, S.pick && S.pick.id, here && here.id, S.mapId, S.graph.nodes.map(function (n) { return n.id + n.name; }).join()].join('|');
     if (key !== custKey) {
       custKey = key;
-      var look = { away: 'away', setup: 'paused', stop: 'stopped', manual: 'look', here: 'happy', paused: 'paused', trip: 'look', blocked: 'paused', plan: 'look', pick: 'idle', home: 'idle' }[c];
+      var look = { away: 'away', setup: 'paused', stop: 'stopped', manual: 'look', here: 'happy', paused: 'paused', trip: 'look', blocked: 'paused', gaveup: 'paused', plan: 'look', pick: 'idle', home: 'idle' }[c];
       $('face').className = 'face ' + look;
       $('say').textContent = {
         away: 'Getting ready', setup: 'I am learning this place', stop: 'I have stopped', manual: 'A staff member is driving me', here: here && here.category !== 'dock' ? 'Hello, ' + here.name : 'Hello', paused: 'I am waiting here',
-        trip: d.next && d.next.dock ? 'Heading back to base' : 'On my way', blocked: 'I cannot get through', plan: 'Finding the way', pick: 'Ready when you are', home: 'Where should I go?'
+        trip: d.next && d.next.dock ? 'Heading back to base' : 'On my way', blocked: 'I cannot get through', gaveup: 'I could not get there', plan: 'Finding the way', pick: 'Ready when you are', home: S.change ? 'Where should I go instead?' : 'Where should I go?'
       }[c];
       var s = $('side'); s.textContent = '';
       var step = function (h, p, kids) { s.appendChild(el('div', { cls: 'step' }, [el('h2', { text: h }), p && el('p', { text: p })].concat(kids || []))); };
@@ -418,11 +455,12 @@
         var list = S.graph.nodes.filter(function (n) { return isPlace(n) && n.category !== 'dock'; });
         if (!list.length) step('No places yet', 'Staff can add places in Operator mode.');
         else s.appendChild(el('div', { cls: 'places' }, list.map(function (n) { return el('button', { cls: 'place', text: n.name, on: function () { S.pick = n; tick(); } }); })));
-        if (dock()) s.appendChild(el('div', { cls: 'foot' }, [btn('Send back to base', goBase)]));
+        if (dock() || S.change) s.appendChild(el('div', { cls: 'foot' }, [S.change && btn('Keep going', function () { S.change = false; tick(); }), dock() && btn('Send back to base', goBase)]));
       } else if (c === 'pick') step(S.pick.name, 'Place the items on me, then press Start. I will wait there until they are taken.', [acts([btn('Start', function () { goTo(S.pick); }, true), btn('Choose another place', function () { S.pick = null; tick(); })])]);
       else if (c === 'plan') step('One moment', 'I start moving in a few seconds.');
-      else if (c === 'trip') step(nm, 'Please keep the way clear.', [el('div', { cls: 'bar' }, [el('div', { id: 'bar' })]), el('p', { id: 'left', text: '' }), acts([btn('Pause', function () { act('startPause'); }), btn('Cancel trip', cancelAsk)])]);
-      else if (c === 'blocked') step('Something is in the way', 'Please move chairs, bags or boxes near me. I keep trying to reach ' + nm + '.', [acts([btn('Cancel trip', cancelAsk)])]);
+      else if (c === 'trip') step(nm, 'Please keep the way clear.', [el('div', { cls: 'bar' }, [el('div', { id: 'bar' })]), el('p', { id: 'left', text: '' }), acts([btn('Pause', function () { act('startPause'); }), btn('Change place', change), btn('Cancel trip', cancelAsk)])]);
+      else if (c === 'blocked') step('Something is in the way', 'Please move chairs, bags or boxes near me. I am still trying to reach ' + nm + '.', [acts([btn('Change place', change), btn('Cancel trip', cancelAsk)])]);
+      else if (c === 'gaveup') step(d.gaveUp, 'Something may be in the way. Clear it and try again, or pick another place.', [acts([S.again && btn('Try again', function () { send(S.again[0], S.again[1]); }, true), btn('Choose another place', function () { act('cancelOrder'); }), dock() && btn('Send back to base', goBase)])]);
       else if (c === 'paused') step('Paused', nm ? 'The trip to ' + nm + ' is on hold.' : '', [acts([btn('Continue', function () { act('stopPause'); }, true), btn('Cancel trip', cancelAsk)])]);
       else if (c === 'here') step('Your items are here', 'Take them, then press the button so I can go back.', [acts([btn('I have taken them', function () { act('confirmDelivery'); }, true)])]);
       else if (c === 'stop') step('Stopped for safety', 'A staff member needs to check around me and release the stop.', [acts([btn('Staff: open Operator', function () { askPin(); }, true)])]);
@@ -435,8 +473,9 @@
       $('left').textContent = L == null ? '' : L < 0.5 ? 'Almost there' : 'About ' + (L < 10 ? L.toFixed(1) : Math.round(L)) + ' m to go';
     }
   }
+  function change() { S.change = true; S.pick = null; tick(); }
   function cancelAsk() {
-    dialog('Cancel this trip?', 'The robot stops where it is.', [['Cancel trip', function () { act('cancelOrder'); }, true], ['Keep going', null]]);
+    dialog('Cancel this trip?', 'The robot stops where it is.', [['Cancel trip', function () { act('cancelOrder').then(function (ok) { if (ok) S.trail = []; }); }, true], ['Keep going', null]]);
   }
 
   /* ===== dialogs, PIN, mode switch ===== */
@@ -447,33 +486,37 @@
       el('div', { cls: 'acts' }, btns.map(function (b) { return el('button', { cls: 'b' + (b[2] ? ' main' : ''), text: b[0], on: function () { if (b[1] && b[1]() === false) return; closeDlg(); } }); }))]);
     $('dlgHost').appendChild(el('div', { cls: 'veil' }, [box])); return box;
   }
-  function askPin() {
-    closeDlg(); var busy = false, pin = '', msg = el('p', { text: 'Enter the staff PIN.' }), dots = el('div', { cls: 'dots' }, [1, 2, 3, 4].map(function () { return el('i'); }));
+  function askPin(to) {
+    var ask = to === 'cal' ? 'Enter the calibration PIN.' : 'Enter the staff PIN.', name = to === 'cal' ? 'Calibration' : 'Operator mode', was = S.pin;
+    closeDlg(); var busy = false, pin = '', msg = el('p', { text: ask }), dots = el('div', { cls: 'dots' }, [1, 2, 3, 4].map(function () { return el('i'); }));
     function draw() { [].forEach.call(dots.children, function (x, i) { x.className = i < pin.length ? 'on' : ''; }); }
     function key(k) {
       if (busy) return;
-      if (k === 'Delete') pin = pin.slice(0, -1); else if (pin.length < 4) { pin += k; msg.textContent = 'Enter the staff PIN.'; msg.className = ''; }
+      if (k === 'Delete') pin = pin.slice(0, -1); else if (pin.length < 4) { pin += k; msg.textContent = ask; msg.className = ''; }
       draw(); if (pin.length < 4) return;
       busy = true; S.pin = pin;
-      api('/api/studio/pin', {}).then(function () { closeDlg(); setMode(true); }, function (e) { S.pin = ''; pin = ''; busy = false; msg.textContent = e.message === 'wrong PIN' ? 'Wrong PIN. Try again.' : 'The robot did not answer. Try again.'; msg.className = 'bad'; draw(); });
+      api('/api/studio/pin', to === 'cal' ? { 'for': 'calibration' } : {}).then(function () { closeDlg(); setMode(to === 'cal' ? 'cal' : true); }, function (e) { S.pin = was; pin = ''; busy = false; msg.textContent = e.message === 'wrong PIN' ? 'Wrong PIN. Try again.' : 'The robot did not answer. Try again.'; msg.className = 'bad'; draw(); });
     }
     var keys = el('div', { cls: 'keys' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Close', '0', 'Delete'].map(function (k) { return el('button', { text: k, cls: k.length > 1 ? 'txt' : '', on: function () { if (k === 'Close') closeDlg(); else key(k); } }); }));
-    var v = el('div', { cls: 'veil', id: 'pin' }, [el('div', { cls: 'dlg', role: 'dialog', 'aria-label': 'Operator mode' }, [el('h2', { text: 'Operator mode' }), msg, dots, keys])]);
+    var v = el('div', { cls: 'veil', id: 'pin' }, [el('div', { cls: 'dlg', role: 'dialog', 'aria-label': name }, [el('h2', { text: name }), msg, dots, keys])]);
     v.key = key; $('dlgHost').appendChild(v);
   }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeDlg();
     var p = $('pin'); if (p && /^[0-9]$/.test(e.key)) p.key(e.key); else if (p && e.key === 'Backspace') p.key('Delete');
   });
-  function setMode(op) {
-    if (!op && S.dirty) { dialog('Save the changes to places?', 'You changed places on the map.', [['Save', function () { saveGraph().then(function (ok) { if (ok) setMode(false); }); }, true], ['Discard', function () { S.dirty = false; load().then(function () { setMode(false); }); }]]); return; }
-    S.op = op; S.touched = Date.now(); drive(null); setTool('move'); setEdit(false); if (!op) S.pin = '';
-    document.body.classList.toggle('op', op); $('customer').hidden = op; $('operator').hidden = !op;
-    $('mCust').setAttribute('aria-pressed', !op); $('mOp').setAttribute('aria-pressed', op);
-    if (op) { size(); if (!S.view) fit(); } tick();
+  function setMode(to) {
+    var op = to === true, cal = to === 'cal';
+    if (!op && S.dirty) { dialog('Save the changes to places?', 'You changed places on the map.', [['Save', function () { saveGraph().then(function (ok) { if (ok) setMode(to); }); }, true], ['Discard', function () { S.dirty = false; load().then(function () { setMode(to); }); }]]); return; }
+    if (S.cali && !cal && calDirty()) { dialog('Leave without saving?', 'You changed calibration values but did not save them.', [['Leave', function () { calOpen(); setMode(to); }, true], ['Stay here', null]]); return; }
+    S.op = op; S.touched = Date.now(); drive(null); setTool('move'); setEdit(false); S.cali = cal; if (!op && !cal) S.pin = '';
+    document.body.classList.toggle('op', op || cal); document.body.classList.toggle('cal', cal); $('customer').hidden = op || cal; $('calib').hidden = !cal; $('mCal').setAttribute('aria-pressed', cal); $('operator').hidden = !op;
+    $('mCust').setAttribute('aria-pressed', !op && !cal); $('mOp').setAttribute('aria-pressed', op);
+    if (op) { size(); if (!S.view) fit(); } if (cal) { calOpen(); calSize(); } tick();
   }
-  $('mCust').onclick = function () { if (S.op) setMode(false); };
-  $('mOp').onclick = function () { if (!S.op) askPin(); };
+  $('mCust').onclick = function () { if (S.op || S.cali) setMode(false); };
+  $('mOp').onclick = function () { if (S.cali) setMode(true); else if (!S.op) askPin(); };   // the calibration PIN opens Operator too
+  $('mCal').onclick = function () { if (!S.cali) askPin('cal'); };
   $('stop').onclick = function () { drive(null); act('eStop').then(function (ok) { if (ok) toast('Stop sent'); }); };
   document.addEventListener('pointerdown', function () { S.touched = Date.now(); }, true);
 
@@ -494,7 +537,7 @@
   function build(im, keep) {
     var w = im.width, h = im.height, res = S.info.resolution, a = document.createElement('canvas'); if (S.info.width !== w || S.info.height !== h) return; a.width = w; a.height = h;
     var g = a.getContext('2d'); g.drawImage(im, 0, 0); var px = g.getImageData(0, 0, w, h), D = px.data, n = w * h, i, x, y;
-    var cls = new Uint8Array(n), dist = new Float32Array(n).fill(9), R = Math.ceil(0.45 / res);
+    var cls = new Uint8Array(n), dist = new Float32Array(n).fill(9), R = Math.ceil((Math.max(INFLATION, FOOT.half) + 0.1) / res);
     for (i = 0; i < n; i++) { var r = D[i * 4]; cls[i] = r > 100 ? 2 : r < 22 ? 1 : 0; }      // 2 wall, 1 free, 0 unknown
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (cls[y * w + x] === 2)
       for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) { var X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; var q = Math.hypot(dx, dy) * res; if (q < dist[Y * w + X]) dist[Y * w + X] = q; }
@@ -504,7 +547,7 @@
       var c = C[cls[i]]; D[i * 4] = c[0]; D[i * 4 + 1] = c[1]; D[i * 4 + 2] = c[2]; D[i * 4 + 3] = 255;
       if (cls[i]) { cols[i % w]++; rows[(i / w) | 0]++; }
       if (cls[i] === 1 && dist[i] <= INFLATION) {
-        var t = (dist[i] - FOOT.back) / (INFLATION - FOOT.back), k = i * 4;
+        var t = (dist[i] - inner()) / (INFLATION - inner()), k = i * 4;
         if (t <= 0) { H[k] = 64; H[k + 1] = 205; H[k + 2] = 214; H[k + 3] = 165; } else { H[k] = 168 - 40 * t; H[k + 1] = 108; H[k + 2] = 224; H[k + 3] = 150 - 95 * t; }
       }
     }
@@ -513,7 +556,7 @@
     S.base = a; S.halo = hc; S.cls = cls; S.dist = dist; S.box = b; if (!keep) { S.trail = []; S.match = null; } if (!keep || !S.userView || !S.view) { S.view = null; if (S.op) fit(); } else paint();
   }
   function cell(x, y) { var I = S.info; if (!S.cls || !I) return -1; var c = Math.floor((x - I.origin_x) / I.resolution), r = I.height - 1 - Math.floor((y - I.origin_y) / I.resolution); return c < 0 || r < 0 || c >= I.width || r >= I.height ? -1 : r * I.width + c; }
-  function room(x, y) { var i = cell(x, y); return i < 0 || S.cls[i] === 0 ? 'unknown' : S.cls[i] === 2 || S.dist[i] <= FOOT.back ? 'wall' : S.dist[i] < FOOT.half ? 'tight' : 'ok'; }
+  function room(x, y) { var i = cell(x, y); return i < 0 || S.cls[i] === 0 ? 'unknown' : S.cls[i] === 2 || S.dist[i] <= inner() ? 'wall' : S.dist[i] < Math.max(FOOT.half, FOOT.front, FOOT.back) ? 'tight' : 'ok'; }
 
   /* ===== map drawing ===== */
   var cv = $('cv'), g = cv.getContext('2d'), W = 0, Hh = 0, want = false;
@@ -593,7 +636,14 @@
     var far = D.moved && hyp(D.x, D.y, D.x2, D.y2) * S.view.s > 14, th = far ? Math.atan2(D.y2 - D.y, D.x2 - D.x) : null, r = room(D.x, D.y), d = read();
     if (S.tool === 'pose') {
       if (th == null) { toast('Press on the robot\u2019s spot, then drag the way it faces.'); return; }
-      act('initPosition', { x: D.x, y: D.y, theta: th, mapId: S.mapId }).then(function (ok) { if (ok) { S.trail = []; S.match = null; toast('Position set. Check that the red scan sits on the walls.'); } });
+      toast('Snapping scan to walls\u2026');
+      api('/api/localize/snap', { x: D.x, y: D.y, theta: th, radius: 0.75, yaw_window_deg: 35, apply: true, min_hit_rate: 0.50 }).then(function (res) {
+        S.trail = []; S.match = null;
+        if (res.applied) toast('Position snapped to walls (' + Math.round(res.hit_rate * 100) + '% match).' + (res.ambiguous ? ' Check the red scan carefully.' : ''));
+        else act('initPosition', { x: D.x, y: D.y, theta: th, mapId: S.mapId }).then(function (ok) { if (ok) toast('Position set manually (' + Math.round(res.hit_rate * 100) + '% wall match).'); });
+      }, function () {
+        act('initPosition', { x: D.x, y: D.y, theta: th, mapId: S.mapId }).then(function (ok) { if (ok) { S.trail = []; S.match = null; toast('Position set. Check that the red scan sits on the walls.'); } });
+      });
     } else if (r === 'wall' || r === 'unknown') toast(r === 'wall' ? 'Too close to a wall. Pick a spot outside the blue band.' : 'That spot is outside the mapped floor.', true);
     else if (S.tool === 'goal') {
       if (!d.placed) { toast('Set the robot\u2019s position first.', true); return; }
@@ -635,14 +685,36 @@
   }
   document.querySelectorAll('[data-tool]').forEach(function (b) { b.onclick = function () { setTool(b.dataset.tool); if (b.closest('#editTools') === null && !S.dirty) setEdit(false); paint(); }; });
   $('editBtn').onclick = function () { if (S.edit && S.dirty) { toast('Save or discard your changes first.'); return; } setTool('move'); setEdit(!S.edit); };
+  function runLocalize(url, body, startMsg) {
+    toast(startMsg);
+    api(url, body || {}).then(function (res) {
+      if (url.indexOf('spread') >= 0) { toast(res.message || 'Particles spread. Drive slowly to converge.'); return; }
+      var pct = Math.round((res.hit_rate || 0) * 100);
+      if (res.applied) {
+        S.trail = []; S.match = null;
+        toast('Matched ' + pct + '% on walls (' + res.elapsed_ms + ' ms).' + (res.ambiguous ? ' Similar spot found elsewhere — check the red scan!' : ' Check the red scan.'), !!res.ambiguous);
+      } else {
+        toast('Weak match (' + pct + '%). Tap roughly where the robot is with Set position.', true);
+      }
+    }, function (e) { toast('Auto-locate failed: ' + e.message, true); });
+  }
+  $('autoLocBtn').onclick = function () {
+    if (!running() || mapping()) return;
+    dialog('Auto-locate on map', 'Matches the live LiDAR scan against the map walls so you do not have to place the robot exactly.', [
+      ['Snap near current spot', function () { var p = read().pos; runLocalize('/api/localize/snap', { x: p.x || 0, y: p.y || 0, theta: p.theta || 0, radius: 1.2, yaw_window_deg: 50, apply: true, min_hit_rate: 0.40 }, 'Matching scan near current spot\u2026'); }, true],
+      ['Find on whole map', function () { runLocalize('/api/localize/global', { apply: true, min_hit_rate: 0.45 }, 'Searching whole map\u2026'); }],
+      ['Spread AMCL particles', function () { runLocalize('/api/localize/spread', {}, 'Spreading AMCL particles\u2026'); }],
+      ['Close', null]
+    ]);
+  };
   $('saveG').onclick = saveGraph; $('dropG').onclick = function () { load().then(function () { setTool('move'); setEdit(false); }); };
   $('layBtn').onclick = function () { var o = $('layers').hidden; $('layers').hidden = !o; $('layBtn').setAttribute('aria-expanded', o); };
-  [['grid', 'Grid, 1 m squares', '#6f858d'], ['halo', 'Keep-clear band at walls', '#40cdd6'], ['scan', 'Live LiDAR scan', '#ff6a5c'], ['places', 'Places and connections', '#edf3f4'], ['trail', 'Where it has been', '#ffc23d']].forEach(function (l) {
+  [['grid', 'Grid, 1 m squares', '#6f858d'], ['halo', 'Center keep-out (cyan) + centering band (purple)', '#40cdd6'], ['scan', 'Live LiDAR scan', '#ff6a5c'], ['places', 'Places and connections', '#edf3f4'], ['trail', 'Where it has been', '#ffc23d']].forEach(function (l) {
     var c = el('input', { type: 'checkbox' }); c.checked = true; c.onchange = function () { S.show[l[0]] = c.checked; paint(); };
     var lab = el('label', {}, [c, el('span', { text: l[1] }), el('span', { cls: 'sw', style: 'background:' + l[2] })]); $('layers').appendChild(lab);
   });
   $('zi').onclick = function () { zoom(1.3, W / 2, Hh / 2); }; $('zo').onclick = function () { zoom(1 / 1.3, W / 2, Hh / 2); }; $('zf').onclick = function () { S.userView = false; fit(); };
-  function showTab(t) { drive(null); S.tab = t; document.querySelectorAll('[data-tab]').forEach(function (c) { c.setAttribute('aria-selected', c.dataset.tab === t); }); ['places', 'maps', 'drive', 'health'].forEach(function (k) { $('p' + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== t; }); if (t === 'maps') maps(); }
+  function showTab(t) { drive(null); S.tab = t; document.querySelectorAll('[data-tab]').forEach(function (c) { c.setAttribute('aria-selected', c.dataset.tab === t); }); ['places', 'maps', 'drive', 'health'].forEach(function (k) { $('p' + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== t; }); if (t === 'maps') maps(); if (t === 'drive') updatePs5(); }
   document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { showTab(b.dataset.tab); }; });
   function places() {
     var p = $('pPlaces'); p.textContent = ''; if (!running() || mapping()) { p.appendChild(el('p', { text: mapping() ? 'Save the map first. Then you can add places to it.' : 'Open a map to see its places.' })); return; } var list = S.graph.nodes.filter(isPlace);
@@ -660,10 +732,11 @@
     if (b) { var slow = mapping(), v = +b.dataset.v * (slow ? .65 : 1), w = +b.dataset.w * (slow ? .55 : 1);   // gentle while mapping, so walls stay sharp
       dBtn = b; b.classList.add('on'); twist(v, w); dt = setInterval(function () { S.touched = Date.now(); twist(v, w); }, 120); }
   }
-  document.querySelectorAll('.pad button').forEach(function (b) {
+  function pad(b) {
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.button) return; b.setPointerCapture(e.pointerId); drive(b); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { b.addEventListener(n, function () { drive(null); }); });
-  });
+  }
+  document.querySelectorAll('.pad button').forEach(pad);
   window.addEventListener('blur', function () { drive(null); }); document.addEventListener('visibilitychange', function () { if (document.hidden) drive(null); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
@@ -672,6 +745,7 @@
   function release() {
     var a = read().active; dialog('Release the stop?', a ? 'A trip is still active. The robot starts moving again as soon as you release.' : 'Check that nobody is close to the robot.', [['Release', function () { act('clearEStop'); }, true]].concat(a ? [['Cancel trip and release', function () { act('cancelOrder').then(function (ok) { if (ok) setTimeout(function () { act('clearEStop'); }, 400); }); }]] : [], [['Keep stopped', null]]));
   }
+  function reconnect() { dialog('Reconnect the LiDAR and motors?', 'Any trip is cancelled. USB power goes off for a few seconds and the map opens again, which takes about two minutes. Everything plugged into the Pi\u2019s USB sockets restarts too.', [['Reconnect', function () { studio('reconnect'); }, true], ['Not now', null]]); }
   function opMapping(d) {
     var b = S.box, r = S.info ? S.info.resolution : 0, t = S.trail, run = 0; for (var i = 1; i < t.length; i++) run += hyp(t[i][0], t[i][1], t[i - 1][0], t[i - 1][1]);
     $('nTitle').textContent = d.stop ? 'Stopped for safety' : 'Making a new map';
@@ -682,45 +756,187 @@
     $('dNote').textContent = 'Drive slowly along every wall, about a metre away, and turn gently. Finish where you started. Obstacles are not avoided.';
     $('pose').textContent = d.pos.x == null ? '' : 'x ' + d.pos.x.toFixed(2) + ' m, y ' + d.pos.y.toFixed(2) + ' m'; paint();
   }
+  function ps5Info() {
+    var ps = (S.studio || {}).ps5;
+    if (!ps) return { text: 'Unknown', cls: '', note: 'Waiting for controller status.', btn: 'Connect PS5', action: 'connect', disabled: true };
+    if (ps.busy) return { text: 'Working\u2026', cls: 'warn', note: ps.note || 'Please wait.', btn: 'Working\u2026', action: 'connect', disabled: true };
+    if (!ps.paired) return { text: 'Not paired', cls: 'warn', note: ps.note || 'Pair the DualSense once in bluetoothctl.', btn: 'Connect PS5', action: 'connect', disabled: true };
+    if (ps.connected && ps.js_ready) return { text: 'Connected', cls: 'good', note: 'Hold L1 + left stick to drive (L1 + R1 for turbo).', btn: 'Disconnect PS5', action: 'disconnect', disabled: false };
+    if (ps.connected) return { text: 'Connecting input', cls: 'warn', note: ps.note || 'Waiting for joystick input device.', btn: 'Disconnect PS5', action: 'disconnect', disabled: false };
+    return { text: 'Disconnected', cls: '', note: ps.note || 'Press the PS button to wake it. Auto-connect is on.', btn: 'Connect PS5', action: 'connect', disabled: false };
+  }
+  function updatePs5() {
+    var info = ps5Info();
+    facts($('ps5Facts'), [['PS5 controller', info.text, info.cls]]);
+    $('ps5Note').textContent = info.note;
+    $('ps5Btn').textContent = info.btn;
+    $('ps5Btn').disabled = info.disabled;
+    $('ps5Btn').dataset.action = info.action;
+  }
+  $('ps5Btn').onclick = function () {
+    var action = $('ps5Btn').dataset.action || 'connect';
+    studio('ps5', { action: action }).then(function (j) { if (j) toast(action === 'disconnect' ? 'Disconnecting PS5 controller.' : 'Connecting PS5 controller. Press the PS button if it is asleep.'); });
+  };
   function operator(d) {
     var lost = d.st.orderId !== undefined && d.placed && S.match != null && S.match < 0.5, title;
-    if (mapping()) { opMapping(d); return; }
+    if (mapping()) { opMapping(d); if (S.tab === 'drive') updatePs5(); return; }
     $('dNote').textContent = 'Hold a button to drive. The robot stops when you let go. Obstacles are not avoided while you drive.';
     if (!running()) { title = { idle: 'No map is running', failed: 'Not running' }[mode()] || 'Please wait'; $('nTitle').textContent = title; $('nFacts').textContent = $('nActs').textContent = ''; actKey = ''; $('pose').textContent = ''; paint(); return; }
     if (!d.online) title = 'No connection to the robot'; else if (d.stop) title = 'Stopped for safety'; else if (d.manual) title = 'Driven by hand'; else if (!d.placed) title = 'Set the robot\u2019s position';
-    else if (d.waiting) title = 'Waiting for pickup'; else if (d.active) title = (d.paused ? 'Paused, going to ' : d.blocked ? 'Blocked, trying to reach ' : 'Going to ') + d.next.name; else title = 'Ready, no trip';
+    else if (d.waiting) title = 'Waiting for pickup'; else if (d.active) title = (d.paused ? 'Paused, going to ' : d.blocked ? 'Blocked, trying to reach ' : 'Going to ') + d.next.name; else title = d.gaveUp || 'Ready, no trip';
     $('nTitle').textContent = title;
     facts($('nFacts'), [d.active && d.left != null && ['Distance left', d.left.toFixed(1) + ' m'], d.active && d.left != null && !d.paused && !d.stop && ['Time left, about', mmss(d.left / Math.max(.12, S.avg || .2))], d.active && ['Time taken', mmss((Date.now() - S.t0) / 1000)], ['Speed', d.v.toFixed(2) + ' m/s'],
       ['Scan on walls', S.match == null ? 'No reading' : Math.round(S.match * 100) + '%', S.match == null ? '' : lost ? 'bad' : 'good']]);
-    var k = [d.online, d.stop, d.active, d.paused, d.waiting].join(); if (k !== actKey) {
+    var k = [d.online, d.stop, d.active, d.paused, d.waiting, d.gaveUp, lost].join(); if (k !== actKey) {
       actKey = k; var A = $('nActs'); A.textContent = ''; var B = function (t, f) { A.appendChild(el('button', { cls: 't', text: t, on: f })); };
       if (d.stop) B('Release stop', release);
       else if (d.waiting) B('Items taken', function () { act('confirmDelivery'); });
       else if (d.active) B(d.paused ? 'Continue' : 'Pause', function () { act(read().paused ? 'stopPause' : 'startPause'); });
       if (d.active) B('Cancel trip', cancelAsk);
+      else if (d.gaveUp && !d.stop) { if (S.again) B('Try again', function () { send(S.again[0], S.again[1]); }); B('Clear', function () { act('cancelOrder'); }); }
+      if (lost && !d.stop) B('Re-locate', function () { var p = read().pos; runLocalize('/api/localize/snap', { x: p.x || 0, y: p.y || 0, theta: p.theta || 0, radius: 1.2, yaw_window_deg: 50, apply: true, min_hit_rate: 0.40 }, 'Re-aligning scan to walls\u2026'); });
     }
     $('pose').textContent = d.pos.x == null ? '' : 'x ' + d.pos.x.toFixed(2) + ' m, y ' + d.pos.y.toFixed(2) + ' m, facing ' + Math.round((d.pos.theta || 0) * 57.2958) + '\u00b0';
+    if (S.tab === 'drive') updatePs5();
     if (S.tab === 'health') {
-      var h = d.h;
-      facts($('hFacts'), [['Robot link', d.online ? 'Online' : 'Lost', d.online ? 'good' : 'bad'], ['LiDAR', h.scan_hz != null ? h.scan_hz + ' Hz' : 'No reading', h.scan_ok === false ? 'bad' : ''], ['Wheel odometry', h.odom_ok === false ? 'Missing' : 'OK', h.odom_ok === false ? 'bad' : ''], ['Computer temperature', h.temp_c != null ? h.temp_c + ' \u00b0C' : 'No reading', h.temp_c > 75 ? 'bad' : ''], ['Computer load', h.load_1m != null ? h.load_1m + ' of 4' : 'No reading', h.load_1m > 4 ? 'warn' : ''], ['Memory used', h.mem_used_pct != null ? h.mem_used_pct + '%' : 'No reading'], ['Battery', 'Not measured'], ['Map', S.mapId || 'None']]);
-      var P = $('probs'); P.textContent = ''; if (lost) P.appendChild(el('div', { cls: 'prob', text: 'The scan does not line up with the walls. The position may be wrong, or many people are around the robot. Use Set position to correct it.' }));
+      var h = d.h, esp = (S.studio || {}).esp || {}, ps = ps5Info(), bDead = !!(S.studio || {}).bridge_dead;
+      var imuText = esp.imu_ok === true ? 'OK' : esp.imu_ok === false ? 'Fail' : 'No reading';
+      facts($('hFacts'), [['Robot link', d.online ? 'Online' : 'Lost', d.online ? 'good' : 'bad'], ['LiDAR', h.scan_hz != null ? h.scan_hz + ' Hz' : 'No reading', h.scan_ok === false ? 'bad' : ''], ['Wheel odometry', h.odom_ok === false ? 'Missing' : 'OK', h.odom_ok === false ? 'bad' : ''], ['ESP32 dips', esp.dips ? String(esp.dips) : '0', esp.dips ? 'warn' : 'good'], ['IMU', imuText, esp.imu_ok === false ? 'bad' : esp.imu_ok === true ? 'good' : ''], ['PS5 controller', ps.text, ps.cls], ['Computer temperature', h.temp_c != null ? h.temp_c + ' \u00b0C' : 'No reading', h.temp_c > 75 ? 'bad' : ''], ['Computer load', h.load_1m != null ? h.load_1m + ' of 4' : 'No reading', h.load_1m > 4 ? 'warn' : ''], ['Memory used', h.mem_used_pct != null ? h.mem_used_pct + '%' : 'No reading'], ['Battery', 'Not measured'], ['Map', S.mapId || 'None']]);
+      var P = $('probs'), pk = [lost, h.scan_ok, h.odom_ok, esp.dips, esp.note, esp.imu_ok, bDead, mode()].concat(d.errors.map(function (e) { return e.errorDescription; })).join('|'); if (pk === S.probKey && P.children.length) { paint(); return; } S.probKey = pk; P.textContent = ''; if (lost) P.appendChild(el('div', { cls: 'prob', text: 'The scan does not line up with the walls. The position may be wrong, or many people are around the robot. Use Set position to correct it.' }));
+      if (bDead) P.appendChild(el('div', { cls: 'prob', text: 'The trip manager stopped unexpectedly. Reopen the map to recover.' }));
+      if (esp.imu_ok === false) P.appendChild(el('div', { cls: 'prob', text: 'IMU not responding (' + (esp.imu_note || 'check I2C wiring/power') + ').' }));
+      if (esp.note) P.appendChild(el('div', { cls: 'prob', text: esp.note }));
       d.errors.forEach(function (e) { P.appendChild(el('div', { cls: 'prob', text: e.errorDescription || e.errorType })); });
+      if ((h.scan_ok === false || h.odom_ok === false) && mode() === 'nav') P.appendChild(el('button', { cls: 't wide', text: 'Reconnect LiDAR and motors', on: reconnect }));
       if (!P.children.length) P.appendChild(el('p', { text: 'No problems reported.' }));
     }
     paint();
   }
 
+  /* ===== calibration ===== */
+  // key, label, unit, shown = metres * scale, step, lowest, highest, decimals, explanation
+  var CF = [
+    ['Robot size', 'Measure from the middle of the drive wheels, including anything that sticks out.', [
+      ['front', 'Wheels to front edge', 'mm', 1000, 5, 50, 600, 0], ['back', 'Wheels to back edge', 'mm', 1000, 5, 50, 600, 0], ['width', 'Full width', 'mm', 1000, 5, 200, 1000, 0]]],
+    ['Distance from walls', 'Lower Cost scaling (5–7) keeps the robot centered in doorways; higher values make it hug corners. Inflation radius pushes paths away from walls without changing robot size.', [
+      ['inflation', 'Inflation radius', 'mm', 1000, 10, 100, 1000, 0], ['falloff', 'Cost scaling', 'lower stays centered in gaps', 1, 0.5, 1, 30, 1]]],
+    ['Obstacle stop zone', 'Emergency stop box around the robot (dashed orange). Smaller lets it squeeze through narrow gaps; keep Front big enough to stop before a person.', [
+      ['stop_front', 'Stop ahead of front', 'mm', 1000, 10, 80, 600, 0], ['stop_back', 'Stop behind back', 'mm', 1000, 10, 80, 500, 0], ['stop_side', 'Extra width each side', 'mm', 1000, 5, 10, 200, 0], ['lookahead_stop', 'Planner collision lookahead', 'seconds ahead', 1, .1, .5, 3.0, 1]]],
+    ['Driving', '', [
+      ['speed', 'Top speed', 'm/s', 1, .01, .1, .25, 2], ['turn', 'Turning speed', 'rad/s', 1, .05, .3, .8, 2], ['reach', 'Arrival distance', 'mm from the place', 1000, 10, 100, 400, 0], ['angle', 'Arrival angle', 'degrees off', 1, 1, 5, 45, 0]]],
+    ['Wheels', 'Wrong values here make the robot misjudge how far it drove or turned. Do the distance check first, then the turn check.', [
+      ['wheel', 'Wheel diameter', 'mm', 1000, .1, 50, 300, 1], ['track', 'Distance between wheels', 'mm', 1000, 1, 200, 1000, 1]]]
+  ], CI = {}, cInp = {}, M = { kind: null }, cw = 0, chh = 0;
+  CF.forEach(function (g) { g[2].forEach(function (f) { CI[f[0]] = { u: f[2], k: f[3], step: f[4], lo: f[5], hi: f[6], dp: f[7], label: f[1] }; }); });
+  function calSaved() { return (S.studio || {}).cal || {}; }
+  function shown(k, v) { return (v * CI[k].k).toFixed(CI[k].dp); }
+  function calDirty() { var c = calSaved(); return !!S.draft && Object.keys(CI).some(function (k) { return shown(k, S.draft[k]) !== shown(k, c[k]); }); }
+  function calOpen() { var c = calSaved(); S.draft = {}; for (var k in c) S.draft[k] = c[k]; calForm(); calPaint(); }
+  function calSet(k, v) { S.draft[k] = v; calMarks(); calPaint(); }
+  function calForm() {
+    var F = $('cForm'), top = F.scrollTop; F.textContent = ''; if (S.draft.front == null) return;
+    CF.forEach(function (g) {
+      F.appendChild(el('h2', { text: g[0] })); if (g[1]) F.appendChild(el('p', { text: g[1] }));
+      g[2].forEach(function (f) {
+        var k = f[0], c = CI[k], i = el('input', { type: 'number', inputmode: 'decimal', step: 'any', 'aria-label': c.label }); i.value = shown(k, S.draft[k]);
+        var put = function (v) { v = Math.max(c.lo, Math.min(c.hi, v)); i.value = v.toFixed(c.dp); calSet(k, +(v / c.k).toFixed(6)); };
+        i.onchange = function () { var v = parseFloat(i.value); if (isFinite(v)) { if (v < c.lo || v > c.hi) toast(c.label + ' can be ' + c.lo + ' to ' + c.hi + (c.k === 1000 ? ' mm.' : '.'), true); put(v); } else i.value = shown(k, S.draft[k]); };
+        var by = function (n) { return function () { put(parseFloat(i.value) + n * c.step); }; };
+        cInp[k] = { row: el('div', { cls: 'cf' }, [el('div', { text: c.label }, [el('small')]), el('button', { cls: 't', text: '\u2212', 'aria-label': 'Less ' + c.label, on: by(-1) }), i, el('button', { cls: 't', text: '+', 'aria-label': 'More ' + c.label, on: by(1) })]), put: put };
+        F.appendChild(cInp[k].row);
+      });
+    });
+    F.appendChild(el('div', { id: 'cMeas' })); calMeas(); calMarks(); F.scrollTop = top;
+  }
+  function calMarks() {
+    var c = calSaved(); for (var k in cInp) { var n = shown(k, S.draft[k]) !== shown(k, c[k]); cInp[k].row.classList.toggle('new', n); cInp[k].row.querySelector('small').textContent = n ? 'was ' + shown(k, c[k]) + (CI[k].k === 1000 ? ' mm' : '') : CI[k].u; }
+    calBtns();
+  }
+  function calBtns() { var m = mode(), ok = m === 'nav' || m === 'idle' || m === 'failed'; $('cSave').disabled = !ok || !calDirty(); $('cUndo').disabled = !calDirty(); $('cReset').disabled = !ok; }
+  function corner(c) { return Math.hypot(Math.max(c.front, c.back), c.width / 2); }
+
+  // wheel checks: compare what the wheels report with what really happened
+  function calMeas() {
+    var b = $('cMeas'); if (!b) return; b.textContent = ''; b.appendChild(el('h2', { text: 'Check the wheels' }));
+    var B = function (t, f, wide) { return el('button', { cls: 't' + (wide ? ' wide' : ''), text: t, on: f }); };
+    if (!M.kind) {
+      b.appendChild(el('p', { text: 'You need a tape measure, floor marks and about 2.5 m of free floor.' }));
+      b.appendChild(el('div', { cls: 'row' }, [B('Distance check', function () { calStart('dist'); }), B('Turn check', function () { calStart('turn'); })])); return;
+    }
+    b.appendChild(el('p', { text: M.kind === 'dist' ? 'Mark the floor under the robot. Drive about 2 m straight forward, without turning. Then press Finish.' : 'Mark which way the robot faces. Turn it left exactly one full turn, back to the mark. Then press Finish.' }));
+    b.appendChild(el('div', { cls: 'pad' }, M.kind === 'dist' ? [el('span'), el('button', { 'data-v': .12, 'data-w': 0, text: 'Forward' }), el('span')] : [el('button', { 'data-v': 0, 'data-w': .35, text: 'Left' })]));
+    b.querySelectorAll('.pad button').forEach(pad);
+    b.appendChild(el('div', { cls: 'row' }, [B('Finish', calFinish), B('Stop checking', function () { M.kind = null; drive(null); calMeas(); })]));
+    b.scrollIntoView({ block: 'end' });
+  }
+  function odo(then) { if (M.busy) return; M.busy = true; api('/api/studio/odometry', {}).then(function (j) { M.busy = false; then(j.result); }, function (e) { M.busy = false; toast(e.message, true); }); }
+  function calStart(k) {
+    if (!running() || mode() === 'external') { toast('Open a map in Operator first, so the motors are on.', true); return; } if (read().active) { toast('A trip is active. Cancel it first.', true); return; } if (read().stop) { toast('Release the safety stop first.', true); return; }
+    toast('Reading the wheels. Keep the robot still.'); odo(function (o) { M = { kind: k, a: o }; toast('Ready. Drive now.'); calMeas(); });
+  }
+  function calFinish() {
+    drive(null); toast('Reading the wheels. Keep the robot still.');
+    odo(function (o) {
+      var c = calSaved();
+      if (M.kind === 'dist') {
+        var got = hyp(o.x, o.y, M.a.x, M.a.y); if (got < 1) { toast('The wheels report only ' + got.toFixed(2) + ' m. Drive at least 1 m.', true); return; }
+        var i = el('input', { type: 'number', inputmode: 'decimal', step: 'any', placeholder: 'For example, 2015' });
+        dialog('How far did it really go?', 'The wheels report ' + Math.round(got * 1000) + ' mm. Measure from mark to mark with the tape.', [['Use this', function () {
+          var real = parseFloat(i.value) / 1000, f = real / got; if (!isFinite(f)) return false; if (f < .85 || f > 1.15) { toast('That is more than 15% off. Check the measurement and that it is in mm.', true); return false; }
+          M.kind = null; calMeas(); cInp.wheel.put(c.wheel * f * 1000); toast('Wheel diameter is now ' + shown('wheel', S.draft.wheel) + ' mm. Press Save and use.');
+        }, true], ['Back', null]], el('label', { cls: 'field', text: 'Measured distance in mm' }, [i])); i.focus();
+      } else {
+        var d = o.yaw - M.a.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); var turn = 1 + d / (2 * Math.PI);
+        if (turn < .85 || turn > 1.15) { toast('That does not look like one full turn to the left. Start the check again.', true); return; }
+        // a new wheel diameter that is not saved yet changes the turn as well
+        M.kind = null; calMeas(); cInp.track.put(c.track * turn * S.draft.wheel / c.wheel * 1000); toast('Distance between wheels is now ' + shown('track', S.draft.track) + ' mm. Press Save and use.');
+      }
+    });
+  }
+
+  $('cUndo').onclick = calOpen;
+  $('cReset').onclick = function () { var o = (S.studio || {}).cal0; if (!o) return; for (var k in o) S.draft[k] = o[k]; calForm(); calPaint(); if (!calDirty()) toast('These already are the original values.'); };
+  $('cSave').onclick = function () {
+    var D = S.draft, o = S.studio.cal0, small = ['front', 'back', 'width'].some(function (k) { return D[k] < o[k] - 1e-6; }), need = corner(D);
+    if (D.inflation < need) { toast('The inflation radius must be at least ' + Math.ceil(need * 1000) + ' mm, the distance to the farthest corner.', true); return; }
+    dialog('Use these values?', (small ? 'The robot is now smaller than its original size. If it is really bigger, it will hit things. ' : '') + (mode() === 'nav' ? 'Navigation restarts, which takes about a minute.' : 'They are used the next time a map is opened.'), [['Save and use', function () {
+      api('/api/studio/calibrate', D).then(function (j) { toast(j.result === 'restarting' ? 'Saved. Navigation is restarting.' : 'Saved'); poll(); }, function (e) { toast(e.message.charAt(0).toUpperCase() + e.message.slice(1), true); });
+    }, true], ['Not now', null]]);
+  };
+  // the robot from above, front to the top
+  var cc = $('cc'), q = cc.getContext('2d');
+  function calSize() { var b = cc.getBoundingClientRect(), k = window.devicePixelRatio || 1; cw = b.width; chh = b.height; cc.width = cw * k; cc.height = chh * k; q.setTransform(k, 0, 0, k, 0, 0); calPaint(); }
+  function calPaint() {
+    var D = S.draft; if (!S.cali || !cw || !D || D.front == null) return; q.fillStyle = '#111b1f'; q.fillRect(0, 0, cw, chh);
+    var R = Math.max(D.inflation, corner(D), D.front + (D.stop_front || 0)), up = chh > 420 ? 64 : 48, s = Math.min((cw - 60) / 2 / R, (chh - up - 30) / 2 / R), X = cw / 2, Y = (chh - up) / 2 + 6, h = D.width / 2, i;
+    q.lineWidth = 1; q.strokeStyle = 'rgba(200,216,221,.13)'; q.beginPath(); for (i = -30; i <= 30; i++) { q.moveTo(X + i * .1 * s, 0); q.lineTo(X + i * .1 * s, chh); q.moveTo(0, Y + i * .1 * s); q.lineTo(cw, Y + i * .1 * s); } q.stroke();
+    q.fillStyle = 'rgba(148,108,224,.34)'; q.beginPath(); q.arc(X, Y, D.inflation * s, 0, 7); q.fill(); q.strokeStyle = D.inflation < corner(D) ? '#ff6a5c' : '#a88cf0'; q.lineWidth = 2; q.stroke();
+    if (D.stop_front != null && D.stop_side != null) {
+      var sf = D.front + D.stop_front, ss = h + D.stop_side;
+      q.save(); q.strokeStyle = '#ff8a4c'; q.fillStyle = 'rgba(255,138,76,.14)'; q.lineWidth = 2; q.setLineDash([7, 5]);
+      q.beginPath(); q.rect(X - ss * s, Y - sf * s, 2 * ss * s, (sf - 0.15) * s); q.fill(); q.stroke(); q.restore();
+    }
+    q.fillStyle = '#ffc23d'; q.beginPath(); q.rect(X - h * s, Y - D.front * s, D.width * s, (D.front + D.back) * s); q.fill();
+    q.fillStyle = '#14282f'; [-1, 1].forEach(function (e) { q.fillRect(X + e * Math.min(D.track / 2, h) * s - 5, Y - D.wheel / 2 * s, 10, D.wheel * s); q.beginPath(); q.ellipse(X + e * .07 * s, Y - D.front * s + .05 * s, .024 * s, .034 * s, 0, 0, 7); q.fill(); });
+    q.strokeStyle = 'rgba(20,40,47,.55)'; q.lineWidth = 1.5; q.setLineDash([5, 5]); q.beginPath(); q.moveTo(X - h * s, Y); q.lineTo(X + h * s, Y); q.stroke(); q.setLineDash([]);
+    q.font = '500 15px "Ubuntu Sans",Ubuntu,"Noto Sans",sans-serif'; q.textBaseline = 'middle'; q.textAlign = 'center'; q.fillStyle = '#edf3f4'; var mm = function (v) { return Math.round(v * 1000) + ' mm'; };
+    q.fillText('Front ' + mm(D.front), X, Y - D.front * s - 12); q.fillText('Back ' + mm(D.back), X, Y + D.back * s + 13); q.fillStyle = '#14282f'; q.fillText(mm(D.width) + ' wide', X, Y + Math.min(D.back * s / 2, 24));
+    $('cHint').textContent = D.inflation < corner(D) ? 'The inflation radius must reach the corners: at least ' + Math.ceil(corner(D) * 1000) + ' mm.' : 'Yellow: robot. Purple: inflation. Dashed orange: forward stop box. Squares: 100 mm.'; $('cSub').textContent = calDirty() ? 'Not saved yet' : 'These values are in use';
+  }
+  function calTick() { calBtns(); }
+
   /* ===== main loop ===== */
   function tick() {
     var d = read(), s = $('status'), c = '', t = 'Ready';
-    if (d.st.orderId !== S.orderId) { S.orderId = d.st.orderId; S.t0 = Date.now(); S.total = 0; S.nextId = null; }
+    if (d.st.orderId !== S.orderId) { S.trail = []; S.orderId = d.st.orderId; S.t0 = Date.now(); S.total = 0; S.nextId = null; }
     if (d.next && d.next.id !== S.nextId) { S.nextId = d.next.id; S.total = 0; } if (d.active) S.pend = 0;
     if (d.active && d.v > .05) S.avg = (S.avg || d.v) * .97 + d.v * .03;
     var pr = d.errors.filter(function (e) { return e.errorDescription; })[0];
     if (!S.studio) { t = 'Not connected'; c = 'bad'; } else if (mapping()) { t = d.stop ? 'Stopped' : 'Making a map'; c = d.stop ? 'bad' : 'warn'; } else if (!running()) { t = mode() === 'failed' ? 'Not running' : mode() === 'idle' ? 'No map open' : 'Getting ready'; c = mode() === 'failed' ? 'bad' : 'warn'; } else if (!d.online) { t = 'Not connected'; c = 'bad'; } else if (d.stop) { t = 'Stopped'; c = 'bad'; } else if (d.manual) { t = 'Driven by staff'; c = 'warn'; } else if (d.waiting) t = 'Waiting for pickup'; else if (d.active) { t = d.paused ? 'Paused' : d.blocked ? 'Way is blocked' : 'On a trip'; if (d.blocked) c = 'warn'; }
-    else if (S.op && pr) { t = pr.errorDescription; c = 'warn'; } else c = 'good';
+    else if ((S.op || S.cali) && pr) { t = pr.errorDescription; c = 'warn'; } else c = 'good';
     s.textContent = t; s.className = 'status ' + c;
-    if (S.op) { operator(d); if (!d.active && !dt && !S.dirty && !mapping() && Date.now() - S.touched > OPERATOR_IDLE_MIN * 60000) setMode(false); } else customer(d);
+    if (S.op) { operator(d); if (!d.active && !dt && !S.dirty && !mapping() && Date.now() - S.touched > OPERATOR_IDLE_MIN * 60000) setMode(false); }
+    else if (S.cali) { calTick(d); if (!dt && !calDirty() && Date.now() - S.touched > OPERATOR_IDLE_MIN * 60000) setMode(false); } else customer(d);
   }
   function feed(p) {
     S.live = p; S.last = Date.now(); var d = read(), q = S.trail[S.trail.length - 1];
@@ -731,7 +947,7 @@
     if (S.op) paint();
   }
   function connect() { var es = new EventSource('/api/stream'); es.onmessage = function (e) { var p; try { p = JSON.parse(e.data); } catch (x) { return; } feed(p); }; es.onerror = function () { es.close(); setTimeout(connect, 2000); }; }
-  window.addEventListener('resize', function () { if (S.op) { size(); } });
+  window.addEventListener('resize', function () { if (S.op) size(); if (S.cali) calSize(); });
   setInterval(tick, 250); hint(); tick(); poll(); setInterval(poll, 1000); connect();
 })();
 </script>

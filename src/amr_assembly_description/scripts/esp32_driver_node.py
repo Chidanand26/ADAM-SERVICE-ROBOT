@@ -112,7 +112,7 @@ class ESP32SerialDriver(Node):
                 pass
 
         self.ser = None
-        self.get_logger().warn(f'Serial connect to ESP32 failed on {candidate_ports}. Will retry...', throttle_duration_sec=3.0)
+        self.get_logger().warning(f'Serial connect to ESP32 failed on {candidate_ports}. Will retry...', throttle_duration_sec=3.0)
 
     # ─── Command Sender ─────────────────────────────────────────────────────
 

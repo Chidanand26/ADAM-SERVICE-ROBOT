@@ -1,4 +1,6 @@
+import json
 import math
+import time
 import serial
 import rclpy
 from rclpy.node import Node
@@ -7,9 +9,11 @@ from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Imu, JointState
 from std_srvs.srv import Trigger
 from tf2_ros import TransformBroadcaster
-from std_msgs.msg import Int64MultiArray
+from std_msgs.msg import Int64MultiArray, String
 
 NL = bytes((10,))
+COUNTER_RESET_JUMP = 20000
+RECONNECT_INTERVAL_S = 1.0
 
 
 def rpy_to_rot(roll_deg: float, pitch_deg: float, yaw_deg: float):
@@ -54,15 +58,18 @@ class BaseNode(Node):
         imu_yaw = self.declare_parameter('imu_yaw_deg', 0.0).value
         self.imu_rot = rpy_to_rot(imu_roll, imu_pitch, imu_yaw)
 
-        self.ser = serial.Serial()
-        self.ser.port = self.port
-        self.ser.baudrate = 115200
-        self.ser.timeout = 0
-        self.ser.dtr = False   # keep ESP32 out of reset
-        self.ser.rts = False
-        self.ser.open()
+        self.ser = None
         self.buf = b''
-        self.ser.write(b'Z' + NL + b'T 1' + NL)
+        self.ser_connected = False
+        self.ever_connected = False
+        self.reconnect_count = 0
+        self.last_connect_try = 0.0
+        self.need_telemetry_init = True
+        self.imu_status = 'unknown'
+        self.imu_ok = None
+        self.last_esp_reset = ''
+        self.prev_raw_s1 = None
+        self.prev_raw_s2 = None
 
         self.cmd_v = 0.0
         self.cmd_w = 0.0
@@ -78,14 +85,105 @@ class BaseNode(Node):
         self.js_pub = self.create_publisher(JointState, 'joint_states', 10)
         self.imu_pub = self.create_publisher(Imu, 'imu/data', 10)
         self.diag_pub = self.create_publisher(Int64MultiArray, 'wheel_diag', 10)
+        self.status_pub = self.create_publisher(String, 'amr_base/status', 10)
         self.create_service(Trigger, '~/calibrate_imu', self.on_calibrate_imu)
         self.tf = TransformBroadcaster(self)
-        self.create_timer(0.05, self.send_cmd)    # 20 Hz commands
-        self.create_timer(0.01, self.read_serial) # 100 Hz serial polling
+
+        self._connect_serial(send_zero=True)
+        self.create_timer(0.05, self.send_cmd)      # 20 Hz commands
+        self.create_timer(0.01, self.read_serial)   # 100 Hz serial polling
+        self.create_timer(1.0, self.publish_status) # 1 Hz base/ESP32 health
         self.get_logger().info(
             f'amr_base on {self.port}: r={self.r} W={self.w} steps/rev={self.steps_per_rev} '
             f'swap={self.swap_wheels} inv=({self.invert_left},{self.invert_right})'
         )
+
+    def _connect_serial(self, send_zero: bool = False) -> bool:
+        now = time.monotonic()
+        if self.ser is not None and self.ser.is_open:
+            return True
+        if now - self.last_connect_try < RECONNECT_INTERVAL_S:
+            return False
+        self.last_connect_try = now
+        try:
+            ser = serial.Serial()
+            ser.port = self.port
+            ser.baudrate = 115200
+            ser.timeout = 0
+            ser.write_timeout = 0.1
+            ser.dtr = False   # keep ESP32 out of reset
+            ser.rts = False
+            ser.open()
+            self.ser = ser
+            self.buf = b''
+            was_reconnect = self.ever_connected
+            self.ser_connected = True
+            self.ever_connected = True
+            self.need_telemetry_init = True
+            init_cmd = (b'Z' + NL + b'T 1' + NL) if send_zero else (b'T 1' + NL)
+            self.ser.write(init_cmd)
+            self.need_telemetry_init = False
+            if was_reconnect:
+                self.prev_l = self.prev_r = self.prev_t = None
+                self.prev_raw_s1 = self.prev_raw_s2 = None
+                self.get_logger().warning(
+                    f'ESP32 serial reconnected on {self.port} (dips={self.reconnect_count})'
+                )
+            else:
+                self.get_logger().info(f'ESP32 serial connected on {self.port}')
+            return True
+        except (serial.SerialException, OSError) as exc:
+            self._close_serial()
+            self.get_logger().warning(
+                f'ESP32 serial unavailable on {self.port}: {exc}. Retrying...',
+                throttle_duration_sec=3.0,
+            )
+            return False
+
+    def _close_serial(self):
+        ser, self.ser = self.ser, None
+        self.ser_connected = False
+        if ser is not None:
+            try:
+                ser.close()
+            except Exception:
+                pass
+
+    def _handle_serial_drop(self, reason: str):
+        if self.ser_connected or self.ser is not None:
+            self.reconnect_count += 1
+            self.get_logger().warning(
+                f'ESP32 serial dip detected ({reason}); reconnecting...'
+            )
+        self._close_serial()
+        self.buf = b''
+        self.need_telemetry_init = True
+        self.prev_l = self.prev_r = self.prev_t = None
+        self.prev_raw_s1 = self.prev_raw_s2 = None
+
+    def _safe_write(self, data: bytes) -> bool:
+        if self.ser is None or not self.ser.is_open:
+            return False
+        try:
+            self.ser.write(data)
+            return True
+        except (serial.SerialException, OSError) as exc:
+            self._handle_serial_drop(str(exc))
+            return False
+
+    def publish_status(self):
+        odom_age = None
+        if self.last_odom is not None:
+            odom_age = round((self.get_clock().now() - self.last_odom).nanoseconds * 1e-9, 2)
+        payload = {
+            'serial_ok': bool(self.ser_connected and self.ser is not None and self.ser.is_open),
+            'reconnects': self.reconnect_count,
+            'odom_age_s': odom_age,
+            'imu_ok': self.imu_ok,
+            'imu_status': self.imu_status,
+            'last_reset': self.last_esp_reset,
+        }
+        self.status_pub.publish(String(data=json.dumps(payload)))
 
     def on_cmd(self, msg):
         self.cmd_v = msg.linear.x
@@ -93,10 +191,20 @@ class BaseNode(Node):
         self.last_cmd = self.get_clock().now()
 
     def send_cmd(self):
+        if self.ser is None or not self.ser.is_open:
+            self._connect_serial(send_zero=False)
+            return
         t_now = self.get_clock().now()
-        if self.last_odom is None or (t_now - self.last_odom).nanoseconds > 1e9:
-            self.ser.write(b'T 1' + NL)   # (re)enable telemetry until odom flows
-        age = (self.get_clock().now() - self.last_cmd).nanoseconds * 1e-9
+        if (
+            self.need_telemetry_init
+            or self.last_odom is None
+            or (t_now - self.last_odom).nanoseconds > 1e9
+        ):
+            if self._safe_write(b'T 1' + NL):   # (re)enable telemetry until odom flows
+                self.need_telemetry_init = False
+            else:
+                return
+        age = (t_now - self.last_cmd).nanoseconds * 1e-9
         v, w = (self.cmd_v, self.cmd_w) if age < 0.5 else (0.0, 0.0)
         wl = (v - w * self.w / 2.0) / self.r
         wr = (v + w * self.w / 2.0) / self.r
@@ -107,16 +215,30 @@ class BaseNode(Node):
         m1, m2 = (wr, wl) if self.swap_wheels else (wl, wr)
         m1 = max(-self.max_wheel, min(self.max_wheel, m1))
         m2 = max(-self.max_wheel, min(self.max_wheel, m2))
-        self.ser.write(f'V {m1:.3f} {m2:.3f}'.encode() + NL)
+        self._safe_write(f'V {m1:.3f} {m2:.3f}'.encode() + NL)
 
     def read_serial(self):
-        self.buf += self.ser.read(1024)
+        if self.ser is None or not self.ser.is_open:
+            return
+        try:
+            chunk = self.ser.read(1024)
+        except (serial.SerialException, OSError) as exc:
+            self._handle_serial_drop(str(exc))
+            return
+        if not chunk:
+            return
+        self.buf += chunk
         while NL in self.buf:
             line, self.buf = self.buf.split(NL, 1)
-            parts = line.decode(errors='ignore').split()
+            text = line.decode(errors='ignore').strip()
+            parts = text.split()
             if len(parts) == 5 and parts[0] == 'O':
-                self.on_odom(int(parts[1]), int(parts[2]))
-                self.diag_pub.publish(Int64MultiArray(data=[int(p) for p in parts[1:5]]))
+                try:
+                    vals = [int(p) for p in parts[1:5]]
+                except ValueError:
+                    continue
+                self.on_odom(vals[0], vals[1])
+                self.diag_pub.publish(Int64MultiArray(data=vals))
             elif len(parts) == 7 and parts[0] == 'M':
                 try:
                     self.on_imu(
@@ -126,12 +248,31 @@ class BaseNode(Node):
                 except ValueError:
                     pass
             elif parts:
-                self.get_logger().info('esp32: ' + ' '.join(parts))
+                if 'rst:' in text or 'Brownout' in text or 'POWERON_RESET' in text:
+                    self.last_esp_reset = text[:120]
+                    self.need_telemetry_init = True
+                    self.prev_l = self.prev_r = self.prev_t = None
+                    self.prev_raw_s1 = self.prev_raw_s2 = None
+                    if self.last_odom is not None:
+                        self.reconnect_count += 1
+                    self.get_logger().warning('esp32 reboot detected: ' + text)
+                else:
+                    if 'imu=ok' in text:
+                        self.imu_ok = True
+                        self.imu_status = 'ok'
+                    elif 'imu=FAIL' in text:
+                        self.imu_ok = False
+                        self.imu_status = text[text.find('imu=FAIL'):][:48]
+                        self.get_logger().warning('esp32 IMU error: ' + self.imu_status)
+                    self.get_logger().info('esp32: ' + text)
 
     def on_calibrate_imu(self, _req, res):
-        self.ser.write(b'C' + NL)
-        res.success = True
-        res.message = 'Calibration started on ESP32; keep robot still ~1s and check amr_base log.'
+        if self._safe_write(b'C' + NL):
+            res.success = True
+            res.message = 'Calibration started on ESP32; keep robot still ~1s and check amr_base log.'
+        else:
+            res.success = False
+            res.message = 'ESP32 serial is disconnected; wait for reconnect and try again.'
         return res
 
     def on_imu(self, ax, ay, az, gx, gy, gz):
@@ -158,6 +299,15 @@ class BaseNode(Node):
     def on_odom(self, s1, s2):
         now = self.get_clock().now()
         self.last_odom = now
+        if self.prev_raw_s1 is not None and (
+            abs(s1 - self.prev_raw_s1) > COUNTER_RESET_JUMP
+            or abs(s2 - self.prev_raw_s2) > COUNTER_RESET_JUMP
+        ):
+            self.get_logger().warning(
+                f'esp32 step counter jump ({self.prev_raw_s1},{self.prev_raw_s2}) -> ({s1},{s2}); re-baselining odom'
+            )
+            self.prev_l = self.prev_r = self.prev_t = None
+        self.prev_raw_s1, self.prev_raw_s2 = s1, s2
         sl, sr = (s2, s1) if self.swap_wheels else (s1, s2)
         if self.invert_left:
             sl = -sl
@@ -210,7 +360,13 @@ class BaseNode(Node):
         self.js_pub.publish(js)
 
     def destroy_node(self):
-        self.ser.write(b'S' + NL + b'T 0' + NL)
+        if self.ser is not None and self.ser.is_open:
+            try:
+                self.ser.write_timeout = 0.1
+                self.ser.write(b'S' + NL + b'T 0' + NL)
+            except Exception:
+                pass
+        self._close_serial()
         super().destroy_node()
 
 
